@@ -18,25 +18,42 @@ export function marketMints(session: Session, selected: Token | undefined, resul
     .join(',')
 }
 
-// Once copied, an asset must stay in the comparison even if its price disappears.
+export type WalletStatus = 'ready' | 'refreshing' | 'failed'
+
+// Keep raw balances in the session. Only show rows with usable token details.
 export function supportedWallet(session: Session, prices: Prices): Wallet | undefined {
   const wallet = session.wallet
   if (!wallet) return
   const holdings: Holdings = {}
   let omitted = wallet.omitted
   for (const [mint, amount] of Object.entries(wallet.holdings)) {
-    if (known[mint] || prices[mint] || session.copied?.includes(mint)) holdings[mint] = amount
+    const described = wallet.tokens.some((token) => token.mint === mint)
+    if (known[mint] || (described && (prices[mint] || session.copied?.includes(mint))))
+      holdings[mint] = amount
     else omitted++
   }
   return { ...wallet, holdings, omitted }
 }
 
-export function portfolioValues(session: Session, prices: Prices) {
+export function portfolioValues(
+  session: Session,
+  prices: Prices,
+  status: WalletStatus = 'ready',
+) {
   const wallet = supportedWallet(session, prices)
   const practice = valueOf(session.holdings, prices)
   const actual = valueOf(wallet?.holdings ?? {}, prices)
   const linked = !!wallet && session.mirror === wallet.address
-  return { wallet, practice, actual, linked }
+  // A copied token still held on chain may have disappeared from the display list.
+  const incomplete =
+    !!wallet &&
+    (!!wallet.metadataFailed ||
+      !!session.copied?.some(
+        (mint) => session.wallet?.holdings[mint] && !wallet.holdings[mint],
+      ))
+  const walletReady = !!wallet && !incomplete && !actual.missing && status === 'ready'
+  const comparisonReady = linked && walletReady && !practice.missing
+  return { wallet, practice, actual, linked, incomplete, walletReady, comparisonReady }
 }
 
 // Disconnecting a wallet leaves its independent practice positions in place.
@@ -50,15 +67,20 @@ export function hasActivity(session: Session) {
 }
 
 // Only call this with a current USDC rate. A new budget converts exactly once.
-export function observe(session: Session, prices: Prices, now = Date.now()): Session {
+export function observe(
+  session: Session,
+  prices: Prices,
+  now = Date.now(),
+  status: WalletStatus = 'ready',
+): Session {
   if (session.pendingUSD) {
     const units = startingUnits(session.pendingUSD, prices[USD].usd)
     return { ...session, pendingUSD: undefined, holdings: { [USD]: units } }
   }
 
   // A partial price feed would create a false dip in the chart.
-  const { practice, actual, linked } = portfolioValues(session, prices)
-  if (practice.missing || (linked && actual.missing)) return session
+  const { practice, actual, linked, comparisonReady } = portfolioValues(session, prices, status)
+  if (practice.missing || (linked && !comparisonReady)) return session
   const ticks = sample(session.ticks, {
     time: now,
     practice: practice.total,

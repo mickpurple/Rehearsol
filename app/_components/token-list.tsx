@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react'
 import { balance, money, number, short } from '@/lib/format'
-import { core, known, USD, type Price, type Prices, type Token } from '@/lib/tokens'
+import { core, known, SOL, USD, type Price, type Prices, type Token } from '@/lib/tokens'
 import type { useDiscovery } from '../_hooks/use-discovery'
+import { Sparkline } from './chart'
 import { TokenIcon } from './ui'
 
 // A holding shows its total value. A market row shows a unit price and daily change.
@@ -10,36 +11,47 @@ export function PriceRow({
   price,
   quantity,
   hidden = false,
+  retry,
   onSelect,
 }: {
   token: Token
   price?: Price
   quantity?: number
   hidden?: boolean
+  retry?: number
   onSelect: (token: Token) => void
 }) {
   const change = price?.change
+  const amount = !price
+    ? '—'
+    : quantity == null
+      ? money(price.usd, true)
+      : balance(price.usd * quantity, hidden)
+  // Keep the mint and full price legible for long-tail tokens.
+  const wide = amount.length > 10
   return (
-    <button className="row" onClick={() => onSelect(token)}>
+    <button
+      className="row"
+      data-market={quantity == null}
+      data-wide={wide}
+      onClick={() => onSelect(token)}
+    >
       <TokenIcon token={token} />
       <span>
         <strong>{token.name}</strong>
         <small>
           {quantity != null && !hidden ? number(quantity, quantity >= 1 ? 4 : 9) + ' ' : ''}
           {token.symbol}
-          {!known[token.mint] && ' · ' + short(token.mint)}
+          {!known[token.mint] && <span className="mint">{short(token.mint)}</span>}
         </small>
       </span>
+      {!wide && (price || token.mint === SOL) && retry !== undefined && (
+        <Sparkline mint={token.mint} retry={retry} />
+      )}
       <span className="right">
-        <b>
-          {price
-            ? quantity != null
-              ? balance(price.usd * quantity, hidden)
-              : money(price.usd, true)
-            : '—'}
-        </b>
+        <b>{amount}</b>
         {quantity == null && change != null && (
-          <small className={change < 0 ? 'down' : 'up'}>
+          <small title="Price change over the past 24 hours">
             {change >= 0 ? '+' : ''}
             {change.toFixed(2)}%
           </small>
@@ -53,11 +65,13 @@ export function Discovery({
   discovery,
   prices,
   picking = false,
+  retry,
   onSelect,
 }: {
   discovery: ReturnType<typeof useDiscovery>
   prices: Prices
   picking?: boolean
+  retry?: number
   onSelect: (token: Token) => void
 }) {
   const { query, trending, message, results, search } = discovery
@@ -83,7 +97,7 @@ export function Discovery({
           onChange={(event) => search(event.target.value)}
         />
       </label>
-      <div className="chips">
+      <div className="chips segmented">
         <button aria-pressed={!trending} onClick={() => search('')}>
           Popular
         </button>
@@ -92,30 +106,37 @@ export function Discovery({
         </button>
       </div>
       <div className="caption">
-        <span>Solana tokens</span>
+        <span>Token</span>
         <span>Price · 24h</span>
       </div>
-      {[...byMint.values()].map((token) => (
-        <PriceRow key={token.mint} token={token} price={prices[token.mint]} onSelect={onSelect} />
-      ))}
+      <div className="group markets">
+        {[...byMint.values()].map((token) => (
+          <PriceRow
+            key={token.mint}
+            token={token}
+            price={prices[token.mint]}
+            retry={term ? undefined : retry}
+            onSelect={onSelect}
+          />
+        ))}
+      </div>
       {message || !byMint.size ? (
         <p role="status" className="note">
           {message || 'No matches. Try a full Solana mint address.'}
         </p>
       ) : null}
-      <Credit />
+      {picking && <Credit />}
     </>
   )
 }
 
 export function Credit() {
   return (
-    <small className="credit">
+    <small className="credit" title="Market data from CoinGecko, GeckoTerminal and Jupiter">
       Data by{' '}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-        CoinGecko API
-      </a>{' '}
-      · GeckoTerminal · Jupiter
+        CoinGecko
+      </a>
     </small>
   )
 }

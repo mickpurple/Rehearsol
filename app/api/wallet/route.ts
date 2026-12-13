@@ -1,6 +1,6 @@
 import { error, read, valid } from '@/lib/providers'
 import { tokenData } from '@/lib/market'
-import { SOL, known, type Holdings } from '@/lib/tokens'
+import { EXTRA_MINT_LIMIT, selectWalletHoldings, walletBalances } from '@/lib/wallet'
 
 const programs = [
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
@@ -17,9 +17,15 @@ async function rpc(method: string, params: unknown[]) {
 }
 export async function POST(req: Request) {
   try {
-    const { address } = await req.json()
+    const { address, priority = [] } = await req.json()
     if (typeof address !== 'string' || !valid(address))
       return error('Enter a valid public Solana address.', 400)
+    if (
+      !Array.isArray(priority) ||
+      priority.length > EXTRA_MINT_LIMIT ||
+      !priority.every((mint) => typeof mint === 'string' && valid(mint))
+    )
+      return error('Invalid wallet token list.', 400)
     const [native, ...accounts] = await Promise.all([
       rpc('getBalance', [address, { commitment: 'confirmed' }]),
       ...programs.map((programId) =>
@@ -30,27 +36,12 @@ export async function POST(req: Request) {
         ]),
       ),
     ])
-    const all: Holdings = {}
-    if (native > 0) all[SOL] = native / 1e9
-    for (const a of accounts.flat()) {
-      const info = a.account.data.parsed?.info
-      const qty = Number(info?.tokenAmount?.uiAmountString)
-      if (qty > 0 && valid(info.mint)) all[info.mint] = (all[info.mint] || 0) + qty
-    }
-    const extra = Object.keys(all)
-      .filter((m) => !known[m])
-      .slice(0, 12)
-    const tokens = await tokenData(extra).catch(() => [])
-    const holdings = Object.fromEntries(
-      Object.entries(all).filter(([m]) => known[m] || tokens.some((t) => t.mint === m)),
-    )
+    const all = walletBalances(native, accounts)
+    // A failed metadata lookup must never erase a reported quantity.
+    const { extra, holdings, omitted } = selectWalletHoldings(all, priority)
+    const tokens = await tokenData(extra).catch(() => null)
     return Response.json(
-      {
-        address,
-        holdings,
-        tokens,
-        omitted: Object.keys(all).length - Object.keys(holdings).length,
-      },
+      { address, holdings, tokens: tokens ?? [], omitted, metadataFailed: tokens === null },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   } catch {

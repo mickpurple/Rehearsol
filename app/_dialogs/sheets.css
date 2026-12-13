@@ -1,0 +1,122 @@
+/* Native dialogs handle Escape, focus and backdrop clicks. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  width: min(100%, var(--max-width));
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: none;
+  border-radius: 28px 28px 0 0;
+  color: var(--ink);
+  background: var(--paper);
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #2119344d;
+  backdrop-filter: blur(4px);
+}
+dialog section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px var(--gutter) calc(20px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse 90% 200px at 85% 0, var(--wash), transparent);
+}
+dialog header {
+  margin-bottom: 5px;
+}
+dialog header h2 {
+  font-size: 22px;
+}
+dialog .row:not(:has(.coin)) {
+  font-size: 15px;
+  font-weight: 480;
+  min-height: 56px;
+}
+dialog section > .row + .row,
+dialog .summary + .summary {
+  margin-top: -14px;
+}
+dialog .summary {
+  font-size: 15px;
+}
+dialog .summary small {
+  margin-top: 3px;
+}
+dialog .summary b {
+  font-size: 16px;
+}
+dialog .note {
+  font-size: 13px;
+  line-height: 19px;
+}
+dialog .subtle {
+  color: #484552;
+  min-height: 36px;
+  margin-block: -6px;
+}
+.tag {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-radius: 12px;
+  padding: 4px 10px;
+  font-weight: 530;
+}
+.field {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 460;
+  margin-top: 6px;
+}
+.field > span,
+.field > input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: white;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.field span input {
+  flex: 1;
+  outline: none;
+  font: 620 32px/1.2 var(--display);
+  letter-spacing: -0.035em;
+}
+.field span {
+  font-size: 15px;
+}
+.safety {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4b4a55;
+}
+.safety svg {
+  color: var(--accent-ink);
+}
+dialog .chips:not(.segmented) button {
+  background: #eeedf2;
+  font-size: 13px;
+}
+dialog .chips:not(.segmented) button[aria-pressed='true'] {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--marker);
+}
+@media (min-width: 540px) {
+  dialog {
+    margin: auto;
+    border-radius: 28px;
+  }
+}

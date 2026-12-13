@@ -1,0 +1,231 @@
+/* Raised currency and cents keep the whole amount prominent. */
+.amount,
+.balance {
+  font-size: clamp(46px, 15vw, 59px);
+  line-height: 1.14;
+  letter-spacing: -0.045em;
+  font-weight: 635;
+  overflow-wrap: anywhere;
+}
+.amount {
+  margin-top: 2px;
+}
+.balance {
+  display: block;
+  font-variant-numeric: lining-nums;
+}
+.balance[data-size='small'] {
+  font-size: clamp(33px, 11vw, 43px);
+}
+.balance[data-size='compact'] {
+  font-size: clamp(23px, 8.3vw, 34px);
+}
+.currency,
+.cents {
+  display: inline-block;
+  vertical-align: top;
+  letter-spacing: -0.025em;
+  font-size: 0.485em;
+  font-weight: 590;
+  margin: 0.24em 0 0 0.06em;
+}
+.currency {
+  margin: 0.18em 0.06em 0 0;
+  font-size: 0.62em;
+}
+.privacy {
+  width: 38px;
+  height: 36px;
+  color: var(--muted);
+  margin-right: -7px;
+}
+.intro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-height: 26px;
+  margin-top: 11px;
+  font-size: 15px;
+  color: var(--muted);
+}
+.intro .privacy {
+  margin: -5px -7px -5px -9px;
+}
+.intro .link {
+  gap: 9px;
+  margin: -3px 5px;
+  color: var(--ink);
+  font-weight: 510;
+}
+.intro .link svg {
+  width: 18px;
+  height: 18px;
+}
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--accent);
+  border-radius: 20px;
+  color: var(--accent-ink);
+  padding: 2px 10px 2px 7px;
+  font-weight: 550;
+  font-size: 16px;
+}
+.watchNote {
+  margin-block: -2px 0;
+  text-align: center;
+}
+.compareLink {
+  min-height: 34px;
+  text-align: left;
+  font-weight: 420;
+  gap: 14px;
+  padding: 0 7px;
+  color: #474450;
+}
+.compareLink svg:last-child {
+  margin-left: auto;
+}
+.compareCard {
+  margin-top: 8px;
+  background: linear-gradient(115deg, #e9f7f3, #e4f8f2);
+  border-radius: 19px;
+  gap: 16px;
+  padding: 19px 16px;
+  text-align: left;
+  align-items: flex-start;
+}
+.compareCard span {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 19px;
+  font-weight: 400;
+}
+.compareCard strong {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 22px;
+  margin-bottom: 6px;
+}
+.compareCard .rings {
+  width: 33px;
+}
+.compareCard .spark {
+  width: 30px;
+  height: 30px;
+}
+.unitPrice {
+  margin-top: 14px;
+  font-size: clamp(32px, 10vw, 42px);
+  overflow-wrap: anywhere;
+}
+.unitPrice[data-precise='true'] {
+  font-size: min(7.7vw, 33px);
+}
+
+/* Plans and first-time wallet states. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  text-align: center;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  border-radius: 22px;
+  padding: 30px 18px;
+}
+.empty > svg {
+  width: 62px;
+  height: 62px;
+  background: var(--accent);
+  border-radius: 50%;
+  padding: 15px;
+  margin-bottom: 6px;
+}
+.empty .primary {
+  margin-top: 10px;
+}
+article {
+  padding: 16px;
+}
+article p {
+  margin: 14px 0;
+  font-size: 14px;
+}
+
+/* Line style identifies each portfolio even without color. */
+.dual {
+  --wash: #ede6ff;
+}
+.dual .balance {
+  margin-top: 12px;
+}
+.chart polyline {
+  stroke-width: 2;
+}
+.chart circle {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: var(--marker);
+}
+.watchLine {
+  color: #226953;
+  --marker: #86e2c4;
+}
+.watchLine polyline {
+  stroke-dasharray: 6 5;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.totals button {
+  display: block;
+  text-align: left;
+  padding: 14px;
+  color: #494651;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+  font-size: 14px;
+  font-weight: 430;
+}
+.totals button::before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  margin: 0 7px 4px 0;
+  border-top: 2px solid var(--ink);
+}
+.totals button:last-child::before {
+  border-top: 2px dashed #226953;
+}
+.totals b {
+  display: block;
+  margin-top: 6px;
+  font-size: 20px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 359px) {
+  .intro {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .compareCard {
+    gap: 9px;
+    padding: 16px 12px;
+  }
+  .totals button {
+    padding: 12px 9px;
+  }
+  .totals b {
+    font-size: 17px;
+  }
+}

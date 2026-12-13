@@ -5,6 +5,7 @@ export type Wallet = {
   holdings: Holdings
   address: string
   omitted: number
+  metadataFailed?: boolean
   tokens: Token[]
   time: number
 }

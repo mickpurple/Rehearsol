@@ -43,7 +43,7 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
       if (closed.current) return
       if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(key))
         throw Error('Paste a public Solana address only.')
-      const snapshot = await readWallet(key)
+      const snapshot = await readWallet(key, portfolio.session)
       if (closed.current) return
       portfolio.update((current) => watchWallet(current, snapshot))
       nav.go('Home', true)
@@ -95,7 +95,7 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
 }
 
 export function MirrorWallet({ nav, portfolio }: ScreenProps) {
-  const { wallet, canMirror, actual, update, walletError } = portfolio
+  const { wallet, canMirror, actual, update, walletReady } = portfolio
   if (!wallet) return <p>No watch-only wallet selected.</p>
 
   function mirror() {
@@ -108,24 +108,28 @@ export function MirrorWallet({ nav, portfolio }: ScreenProps) {
   return (
     <>
       <strong>{short(wallet.address)}</strong>
-      <p>
-        {balance(actual.total, nav.hidden)} across {Object.keys(wallet.holdings).length} supported
-        positions. {wallet.omitted} assets excluded.
-      </p>
+      {walletReady && (
+        <p>
+          {balance(actual.total, nav.hidden)} across {Object.keys(wallet.holdings).length}{' '}
+          supported positions. {wallet.omitted} assets excluded.
+        </p>
+      )}
       <p className="note">
         Wallet snapshot · {date(wallet.time)} at {time(wallet.time)}
       </p>
-      {walletError && <WalletWarning retry={nav.refresh} />}
+      <WalletWarning nav={nav} portfolio={portfolio} />
       <p>
-        This replaces your practice holdings, trades and plans with an independent copy. Your real
-        wallet stays unchanged.
+        This replaces your practice holdings, trades and plans with an independent copy. Your
+        real wallet stays unchanged.
       </p>
       <button className="primary wide" disabled={!canMirror} onClick={mirror}>
         Create practice copy
       </button>
-      {(!actual.total || !!actual.missing) && (
-        <p className="warn">A priced wallet balance is required.</p>
-      )}
+      {portfolio.walletStatus === 'ready' &&
+        !portfolio.incomplete &&
+        (!actual.total || !!actual.missing) && (
+          <p className="warn">A priced wallet balance is required.</p>
+        )}
     </>
   )
 }

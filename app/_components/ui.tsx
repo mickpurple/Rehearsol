@@ -1,17 +1,31 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X, ArrowUpRight, ArrowDownRight } from 'lucide-react'
 import { money } from '@/lib/format'
-import { SOL, USD, core, type Token } from '@/lib/tokens'
+import { SOL, USD, known, type Token } from '@/lib/tokens'
+
+export function Spark() {
+  return (
+    <svg viewBox="0 0 28 28" fill="none" aria-hidden className="spark">
+      <path
+        d="M14 2Q16.5 11.5 26 14Q16.5 16.5 14 26Q11.5 16.5 2 14Q11.5 11.5 14 2Z"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinejoin="round"
+      />
+      <g fill="currentColor">
+        <circle cx="12" cy="14" r="1" />
+        <circle cx="16" cy="14" r="1" />
+      </g>
+    </svg>
+  )
+}
 
 export function Brand() {
   return (
     <span className="brand">
-      <svg width="34" height="30" viewBox="0 0 50 42" aria-hidden>
-        <g transform="rotate(-45 25 21)" fill="none" stroke="currentColor" strokeWidth="5.5">
-          <rect x="5" y="9" rx="7.5" width="28" height="15" />
-          <rect x="17" y="18" rx="7.5" width="28" height="15" />
-        </g>
-      </svg>
+      <span className="brandIcon">
+        <Spark />
+      </span>
       RehearSOL
     </span>
   )
@@ -19,73 +33,126 @@ export function Brand() {
 
 export function Rings() {
   return (
-    <span aria-hidden className="rings">
-      <i />
-      <i />
-    </span>
+    <svg
+      viewBox="0 0 32 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      aria-hidden
+      className="rings"
+    >
+      <circle cx="11" cy="12" r="9" />
+      <circle cx="21" cy="12" r="9" />
+    </svg>
   )
 }
 
-// Prefer the built-in icons. Remote images can fail to load.
-export function TokenIcon({ token }: { token: Token }) {
-  const i = core.findIndex((c) => c.mint === token.mint)
-  return (
-    <span className={'coin coin' + i} aria-hidden>
-      {token.mint === SOL ? (
-        <svg width="70%" viewBox="0 0 40 34">
-          <defs>
-            <linearGradient id="solfill" x1="0%" x2="40%" y1="90%" y2="0%">
-              <stop stopColor="#a446ff" />
-              <stop offset="1" stopColor="#04f9ac" />
-            </linearGradient>
-          </defs>
-          <path fill="url(#solfill)" d="M1 8 9 0H39L31 8ZM1 13H31L39 21H9ZM1 34 9 26H39L31 34Z" />
+// Keep the same monochrome mark everywhere a starter token appears.
+function TokenMark({ token }: { token: Token }) {
+  if (token.mint === SOL)
+    return (
+      <svg viewBox="0 0 40 34" fill="currentColor">
+        <path d="M1 8 9 0H39L31 8ZM1 13H31L39 21H9ZM1 34 9 26H39L31 34Z" />
+      </svg>
+    )
+  if (token.mint === USD)
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      >
+        <path d="M6 4.5a9.6 9.6 0 0 0 0 15m12-15a9.6 9.6 0 0 1 0 15M12 4.8v2m0 10.4v2M15.3 9.3c-.2-3.1-6.5-3.2-6.5 0 0 3.6 6.5 1.6 6.5 5.4 0 3.3-6.4 3.1-6.6 0" />
+      </svg>
+    )
+  switch (token.id) {
+    case 'jupiter-exchange-solana':
+      return (
+        <svg viewBox="0 0 28 28" fill="currentColor">
+          <path d="M8 3Q23 4 26 17Q29 1 8 3M4 7Q21 6 24 21Q17 10 4 7M2 12Q18 11 20 24Q14 15 2 12M2 17Q13 16 15 26Q10 20 2 17M4 22Q9 22 10 26Q6 25 4 22" />
         </svg>
-      ) : token.mint === USD ? (
-        '$'
-      ) : i === 1 ? (
-        ''
-      ) : token.image ? (
+      )
+    case 'bonk':
+      return (
+        <svg
+          viewBox="0 0 28 28"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M6 12Q6 1 9 5L12 10Q14 9 17 10L20 6Q22 5 22 14C31 27 1 28 5 16ZM16 4l1-3M23 4l2-2M25 9l2-1M11 15v.7M17 15v.7M13 18h1" />
+        </svg>
+      )
+    case 'jito-governance-token':
+      return (
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M12 4q2-4 4 0 2.5 6 8 8 4 2 0 4-5.5 2-8 8-2 4-4 0-2.5-6-8-8-4-2 0-4 5.5-2 8-8Z" />
+        </svg>
+      )
+    case 'pyth-network':
+      return (
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="2.7">
+          <path d="M4 20v-7a10 10 0 1 1 10 10M8.8 26V13a5.2 5.2 0 1 1 5.2 5.2" />
+        </svg>
+      )
+    default:
+      // Keep the letter visible if the provider image is unavailable.
+      return (
         <>
           {token.symbol[0]}
-          <img
-            src={token.image}
-            alt=""
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-            }}
-          />
+          {token.image && (
+            <img
+              src={token.image}
+              alt=""
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.display = 'none'
+              }}
+            />
+          )}
         </>
-      ) : i === 2 ? (
-        '🐕'
-      ) : i === 3 ? (
-        'J'
-      ) : i === 4 ? (
-        'P'
-      ) : (
-        token.symbol[0]
-      )}
+      )
+  }
+}
+
+export function TokenIcon({ token }: { token: Token }) {
+  const mark = known[token.mint] ?? token
+  const tint =
+    mark.mint === USD ||
+    mark.id === 'jito-governance-token' ||
+    mark.id === 'jupiter-exchange-solana'
+  return (
+    <span className="coin" data-sol={token.mint === SOL} data-tint={tint} aria-hidden>
+      <TokenMark token={mark} />
     </span>
   )
 }
 
 export function Balance({ value }: { value: number }) {
   const [whole, cents] = money(value).split('.')
+  const dollars = whole.slice(1)
+  // Long balances need a smaller display size to keep the cents on one line.
+  const size = dollars.length > 10 ? 'compact' : dollars.length >= 8 ? 'small' : undefined
   return (
-    <div className={'balance' + (whole.length >= 8 ? ' small' : '')}>
-      {whole}
-      <span>.{cents}</span>
-    </div>
+    <span className="balance" data-size={size}>
+      <span className="currency">$</span>
+      {dollars}
+      <span className="cents">.{cents}</span>
+    </span>
   )
 }
 
-export function Change({ value, label }: { value: number; label?: string }) {
+export function Change({ value }: { value: number }) {
   return (
-    <span className={'change ' + (value < 0 ? 'down' : 'up')}>
+    <span className="change">
       {value < 0 ? <ArrowDownRight /> : <ArrowUpRight />}
-      {label || (value >= 0 ? '+' : '') + value.toFixed(2) + '%'}
+      {value >= 0 ? '+' : ''}
+      {value.toFixed(2)}%
     </span>
   )
 }

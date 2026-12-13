@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Token } from '@/lib/tokens'
 import { useDiscovery } from './use-discovery'
 
@@ -18,6 +18,7 @@ export function useNavigation() {
   const [real, setReal] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [detail, setDetail] = useState<Token>()
+  const listPosition = useRef<number | null>(null)
   const [modal, open] = useState<Modal | null>(null)
   const [notice, notify] = useState('')
   const [retry, setRetry] = useState(0)
@@ -29,8 +30,16 @@ export function useNavigation() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  // Wait for the original list to be back in the DOM before restoring its position.
+  useLayoutEffect(() => {
+    if (detail || listPosition.current === null) return
+    window.scrollTo(0, listPosition.current)
+    listPosition.current = null
+  }, [detail])
+
   // A tab change clears temporary views. Plans always use practice funds.
   function go(destination: Tab, walletMode = real) {
+    listPosition.current = null
     setTab(destination)
     setReal(destination === 'Plans' ? false : walletMode)
     setDetail(undefined)
@@ -41,6 +50,7 @@ export function useNavigation() {
   }
 
   function select(token: Token) {
+    listPosition.current = window.scrollY
     setDetail(token)
     open(null)
     window.scrollTo(0, 0)

@@ -1,0 +1,259 @@
+/* Shared search and filters in Explore and the token picker. */
+.search {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+.search input {
+  flex: 1;
+  font-size: 16px;
+  outline: none;
+}
+.search input::placeholder {
+  font-size: 15px;
+  color: var(--muted);
+}
+.segmented {
+  background: #2621390d;
+  border-radius: 15px;
+  padding: 2px;
+  gap: 0;
+  margin-top: 7px;
+}
+.segmented button {
+  min-height: 34px;
+  font-size: 15px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 420;
+}
+.segmented [aria-pressed='true'] {
+  background: var(--white);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-weight: 560;
+}
+.caption {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 11px 3px 0;
+}
+
+/* List dividers line up with the outer edges of the token icons and amounts. */
+.group,
+article {
+  padding: 0 14px;
+  border-radius: 19px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+.group:empty {
+  display: none;
+}
+.row {
+  display: flex;
+  width: 100%;
+  min-height: 68px;
+  text-align: left;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 10px;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 550;
+  letter-spacing: -0.014em;
+  overflow-wrap: anywhere;
+}
+.row .coin + span {
+  flex: 1;
+  min-width: 0;
+}
+.row small {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: -0.012em;
+}
+.row b,
+.right {
+  font-variant-numeric: tabular-nums;
+  font-weight: 530;
+  text-align: right;
+  letter-spacing: -0.025em;
+}
+.row > b,
+.right {
+  max-width: 47%;
+}
+.row[data-market='true'] .right {
+  min-width: 79px;
+}
+.row[data-market='true'] b {
+  font-size: 15.5px;
+}
+.row[data-wide='true'] .right {
+  max-width: 54%;
+  font-size: 14px;
+}
+.row[data-wide='true'] b {
+  font-size: inherit;
+}
+.mint {
+  display: block;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.row:has(.mint) .coin + span {
+  font-size: 15px;
+}
+.row:has(.mint) small {
+  font-size: 13px;
+}
+.row[data-market='true'] .coin + span small {
+  font-size: 13px;
+}
+.coin {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #eeedf0;
+  border-radius: 50%;
+  width: 41px;
+  height: 41px;
+  font-size: 18px;
+  font-weight: 630;
+  overflow: hidden;
+}
+.coin svg {
+  width: 62%;
+  height: 62%;
+}
+.coin img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.coin[data-tint='true'] {
+  background: var(--accent);
+}
+.coin[data-sol='true'] {
+  color: white;
+  background: var(--ink);
+}
+.coin[data-sol='true'] svg {
+  width: 48%;
+  height: 48%;
+}
+.markets .coin[data-sol='true'] {
+  color: var(--ink);
+  background: #eeedf0;
+}
+.sparkline {
+  width: 23%;
+  height: 30px;
+  flex-shrink: 1;
+  color: var(--ink);
+}
+
+.sparkline path,
+.chart polyline {
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.coin[data-tint='true'] ~ .sparkline path {
+  stroke: color-mix(in srgb, var(--marker) 75%, var(--accent-ink));
+}
+.row:has(.sparkline) {
+  gap: 9px;
+}
+.row:has(.sparkline) .right {
+  flex-shrink: 0;
+}
+.row:has(.sparkline) .coin + span {
+  min-width: min(106px, 35%);
+}
+
+/* Charts show the same history as the balances above them. */
+figure,
+.nochart {
+  margin-top: 17px;
+}
+.chart {
+  width: 100%;
+  height: 84px;
+}
+.chart rect {
+  fill: #dddae4;
+}
+.chart rect:nth-last-child(-n + 4) {
+  fill: var(--marker);
+  opacity: 0.48;
+}
+.chart rect:nth-last-child(3) {
+  opacity: 0.64;
+}
+.chart rect:nth-last-child(2) {
+  opacity: 0.81;
+}
+.chart rect:last-child {
+  opacity: 1;
+  fill: var(--ink);
+}
+figcaption {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.nochart {
+  display: grid;
+  width: 100%;
+  height: 84px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 379px) {
+  .group {
+    padding-inline: 11px;
+  }
+  .row,
+  .row:has(.sparkline) {
+    gap: 7px;
+    font-size: 15px;
+  }
+  .row small {
+    font-size: 13px;
+  }
+  .row[data-market='true'] .right {
+    min-width: 73px;
+  }
+  .row[data-market='true'] b {
+    font-size: 14px;
+  }
+  .row[data-wide='true'] .right b {
+    font-size: 13px;
+  }
+  .row:has(.sparkline) .coin + span {
+    min-width: 95px;
+  }
+  .sparkline {
+    width: 17%;
+  }
+  .coin {
+    width: 36px;
+    height: 36px;
+  }
+}

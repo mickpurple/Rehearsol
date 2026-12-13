@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react'
 import {
   ArrowLeft,
-  CalendarPlus,
+  CalendarDays,
   Compass,
   House,
-  Layers,
+  ChevronDown,
+  History,
   RefreshCw,
   Settings,
-  Wallet,
 } from 'lucide-react'
 import { time } from '@/lib/format'
 import { SOL } from '@/lib/tokens'
+import { Credit } from './token-list'
 import { Brand, Rings } from './ui'
 import { tabs, type Navigation } from '../_hooks/use-navigation'
 import type { Portfolio } from '../_hooks/use-portfolio'
@@ -24,9 +25,8 @@ export function Screen({
   hero,
   children,
 }: ScreenProps & { hero: ReactNode; children: ReactNode }) {
-  const { prices, live, offline, refreshing, storageError, walletError } = portfolio
+  const { prices, live, offline, refreshing, storageError } = portfolio
   const sol = prices[SOL]
-  const showWalletError = walletError && (nav.real || nav.tab === 'Compare')
   return (
     <>
       <div className="hero">
@@ -40,6 +40,15 @@ export function Screen({
             </>
           ) : (
             <Brand />
+          )}
+          {!nav.detail && (
+            <button
+              className="round history"
+              aria-label="Practice history"
+              onClick={() => nav.open({ kind: 'history' })}
+            >
+              <History />
+            </button>
           )}
           <button
             className="round"
@@ -62,41 +71,63 @@ export function Screen({
             Prices unavailable or stale. Tap to retry.
           </button>
         )}
-        {showWalletError && <WalletWarning retry={nav.refresh} />}
+        {(nav.real || nav.tab === 'Compare') && <WalletWarning portfolio={portfolio} nav={nav} />}
         {children}
-        <button className="sync" onClick={nav.refresh} disabled={refreshing}>
+      </section>
+      <footer>
+        <Credit />
+        <button
+          className="sync"
+          aria-label="Refresh prices"
+          onClick={nav.refresh}
+          disabled={refreshing}
+        >
           <RefreshCw className={refreshing ? 'spin' : ''} />
           {refreshing ? 'Updating…' : sol ? 'SOL price · ' + time(sol.time) : 'Refresh prices'}
         </button>
-      </section>
+      </footer>
     </>
   )
 }
 
-export function WalletWarning({ retry }: { retry: () => void }) {
+export function WalletWarning({ portfolio, nav }: ScreenProps) {
+  if (portfolio.walletStatus === 'refreshing')
+    return (
+      <p role="status" className="note">
+        Checking wallet balances…
+      </p>
+    )
+  const failed = portfolio.walletStatus === 'failed'
+  if (!failed && !portfolio.incomplete) return null
   return (
-    <button className="warn" onClick={retry}>
-      Wallet refresh failed. Showing the last snapshot. Tap to retry.
+    <button className="warn" onClick={nav.refresh}>
+      {failed
+        ? 'Wallet refresh failed. Balances may be out of date.'
+        : 'Some token details are missing. Wallet comparison is paused.'}{' '}
+      Tap to retry.
     </button>
   )
 }
 
 export function Modes({ nav, hasWallet }: { nav: Navigation; hasWallet: boolean }) {
+  // A native selector keeps the compact mode switch keyboard and touch accessible.
   return (
-    <div className="modes">
-      <button aria-pressed={!nav.real} onClick={() => nav.setReal(false)}>
-        <Layers /> Practice
-      </button>
-      <button
-        aria-pressed={nav.real}
-        onClick={() => {
-          nav.setReal(true)
-          if (!hasWallet) nav.open({ kind: 'wallet' })
+    <label className="mode">
+      {nav.real ? 'Watch only' : nav.tab === 'Home' ? 'Practice balance' : 'Practice'}
+      <ChevronDown />
+      <select
+        aria-label="Portfolio mode"
+        value={nav.real ? 'wallet' : 'practice'}
+        onChange={(event) => {
+          const watch = event.target.value === 'wallet'
+          nav.setReal(watch)
+          if (watch && !hasWallet) nav.open({ kind: 'wallet' })
         }}
       >
-        <Wallet /> Real money
-      </button>
-    </div>
+        <option value="practice">Practice</option>
+        <option value="wallet">Watch only</option>
+      </select>
+    </label>
   )
 }
 
@@ -119,8 +150,8 @@ export function NoWallet({ onAdd }: { onAdd: () => void }) {
 const icons = {
   Home: House,
   Explore: Compass,
-  Plans: CalendarPlus,
-  Compare: () => <span className="two" />,
+  Plans: CalendarDays,
+  Compare: Rings,
 }
 
 export function NavigationBar({ nav }: { nav: Navigation }) {

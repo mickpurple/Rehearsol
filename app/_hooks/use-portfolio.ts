@@ -18,14 +18,23 @@ export function usePortfolio(
   const mints = marketMints(session, selected, results)
   const market = useMarket(ready, mints, retry)
   const { prices, live, refreshing } = market
-  const values = portfolioValues(session, prices)
-  const { wallet, actual } = values
-  const walletError = useWalletRefresh(session.wallet, retry, update)
+  const walletStatus = useWalletRefresh(session, retry, update)
+  const values = portfolioValues(session, prices, walletStatus)
+  const { wallet, actual, walletReady } = values
 
   // A new tick alone must not trigger another observation.
   useEffect(() => {
-    if (ready && live) update((current) => observe(current, prices))
-  }, [ready, live, prices, session.holdings, session.pendingUSD, session.wallet, update])
+    if (ready && live) update((current) => observe(current, prices, Date.now(), walletStatus))
+  }, [
+    ready,
+    live,
+    prices,
+    session.holdings,
+    session.pendingUSD,
+    session.wallet,
+    walletStatus,
+    update,
+  ])
 
   usePlanRunner({ active: ready && live, latest, update, prices, notify })
 
@@ -35,7 +44,7 @@ export function usePortfolio(
     if (!known[token.mint]) tokens[token.mint] = token
   }
 
-  const canMirror = !!wallet && !!actual.total && !actual.missing && live && !refreshing
+  const canMirror = walletReady && actual.total > 0 && live && !refreshing
   return {
     ...market,
     ...values,
@@ -43,7 +52,7 @@ export function usePortfolio(
     update,
     ready,
     storageError,
-    walletError,
+    walletStatus,
     tokens,
     canMirror,
     touched: hasActivity(session),

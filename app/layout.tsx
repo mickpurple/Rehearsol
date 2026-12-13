@@ -1,5 +1,9 @@
-import '@fontsource-variable/manrope'
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/geist'
 import './style.css'
+import './_components/markets.css'
+import './_screens/screens.css'
+import './_dialogs/sheets.css'
 export const metadata = {
   title: 'RehearSOL · Practice on Solana',
   description:

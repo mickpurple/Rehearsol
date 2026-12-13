@@ -15,6 +15,7 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 | Change storage or refresh behavior | [Session storage](../app/_hooks/use-session.ts), [market polling](../app/_hooks/use-market.ts) and [wallet polling](../app/_hooks/use-wallet-refresh.ts) |
 | Change the math or session rules | [Portfolio math](../lib/portfolio.ts), [session changes](../lib/session.ts) and [dashboard calculations](../lib/dashboard.ts) |
 | Adjust shared controls or styling | [UI components](../app/_components/ui.tsx), [formatting](../lib/format.ts) and [CSS](../app/style.css) |
+| Adjust a specific view | [Token rows and charts](../app/_components/markets.css), [screens](../app/_screens/screens.css) and [dialogs](../app/_dialogs/sheets.css) |
 | Change a provider or endpoint | [API routes](../app/api), [market data](../lib/market.ts) and [provider helpers](../lib/providers.ts) |
 
 ## How a trade reaches the chart
@@ -24,25 +25,28 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 3. The session hook saves the result under `rehearsol.v1`. Dialog drafts, price responses and navigation stay temporary. Mirroring creates a separate practice balance and resets practice history and plans.
 4. `observe` records portfolio values when required prices are available. Compare uses paired observations. Deposits and withdrawals affect the difference.
 
+The [chart component](../app/_components/chart.tsx) draws Home bars and Compare’s solid practice and dashed wallet lines. The [timeline](../lib/timeline.ts) positions observations by elapsed time, leaving gaps longer than five minutes blank. Both lines share the same breaks and scale. Watch only uses recorded wallet values.
+
+Visible market rows on Home and Explore fetch 24-hour prices through the [chart route](../app/api/chart/route.ts). Missing history leaves that area blank. Searches and the token picker skip the extra chart requests.
+
+## How wallet refreshes affect Compare
+
+The [wallet route](../app/api/wallet/route.ts) accepts an optional `priority` list of copied mints. [Wallet selection](../lib/wallet.ts) intersects it with current positive balances before filling the 12 non-core slots. Raw quantities survive metadata failures. The route counts mints beyond the cap, and the dashboard adds unsupported rows to the omitted count.
+
+[Wallet polling](../app/_hooks/use-wallet-refresh.ts) rechecks legacy snapshots without `metadataFailed`. The dashboard pauses mirroring and paired observations while refreshing, after a failed read or when a copied balance lacks required data. See [wallet tests](../tests/wallet.test.mjs).
+
 ## What I’d improve next
 
-### 1. Keep comparison accurate during provider failures
+### 1. Make the wallet and charts easier to read
 
-The [wallet route](../app/api/wallet/route.ts) checks metadata for up to 12 additional mints. A previously copied asset can disappear from the response if its metadata lookup fails or it falls outside that group. Compare can then show a difference even if the user still holds it.
+- Check whether newcomers can find Watch only from the balance menu and understand what copying a wallet replaces.
+- Give public token details a URL so browser Back works. Keep wallet addresses and trade drafts out of URLs.
 
-Keep raw quantities separate from metadata. Prioritize previously copied mints on refresh and flag incomplete snapshots. Test a wallet with 13 extra mints, then drop metadata for a copied one. Compare should show that data is incomplete until the holding can be verified.
-
-### 2. Make the wallet and charts easier to read
-
-- Try **Watch only** in place of **Real money**. The current label suggests trading is possible. Keep the public address and last successful refresh time visible.
-- Label both lines on Compare and distinguish them with different markers. Today the dots are spaced by observation count, so a day offline can look like a minute. Show the time range and mark long gaps.
-- Preserve Explore’s scroll position after opening a token. Give public token details a URL so browser Back works. Keep wallet addresses and trade drafts out of URLs.
-
-### 3. Make retries predictable
+### 2. Make retries predictable
 
 The [browser request helper](../lib/request.ts) times out after 18 seconds. Several sequential provider attempts can each take 8.5 seconds. Give each route a total time budget, return usable partial data where appropriate, and retry only the failed resource. Add request quotas before making paid provider access public.
 
-### 4. Keep local practice simple
+### 3. Keep local practice simple
 
 The current browser model fits single-device practice. Validate saved session data before rendering and add a migration when the storage format changes. Two tabs can still write competing updates. Coordinate plan execution across tabs before supporting concurrent use. A server-side scheduler becomes useful if plans need to run while the app is closed.
 

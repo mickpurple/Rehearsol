@@ -3,18 +3,16 @@ import { balance, date, time } from '@/lib/format'
 import { Chart } from '../_components/chart'
 import { Balance, Rings, TokenIcon } from '../_components/ui'
 import { NoWallet, Screen, type ScreenProps } from '../_components/screen'
-import { Credit } from '../_components/token-list'
 
 export function Compare({ nav, portfolio }: ScreenProps) {
-  const { practice, actual, linked, session } = portfolio
-  const ready = linked && !practice.missing && !actual.missing
+  const { practice, actual, comparisonReady, session } = portfolio
   const delta = practice.total - actual.total
   // Compare observations only when both portfolios were priced together.
   const paired = session.ticks.filter((point) => point.wallet !== undefined)
   const hero = (
     <>
-      <h2 className="title">Compare</h2>
-      {ready && !nav.hidden && (
+      <h1 className="title">Compare</h1>
+      {comparisonReady && !nav.hidden && (
         <>
           <Balance value={Math.abs(delta)} />
           <div className="intro">
@@ -28,7 +26,7 @@ export function Compare({ nav, portfolio }: ScreenProps) {
             <Chart
               values={paired.map((point) => point.practice)}
               other={paired.map((point) => point.wallet!)}
-              color="#7c28dc"
+              times={paired.map((point) => point.time)}
               label="Practice and wallet observations"
             />
           )}
@@ -46,6 +44,7 @@ export function Compare({ nav, portfolio }: ScreenProps) {
 function Comparison({ nav, portfolio }: ScreenProps) {
   const { session, wallet, prices, tokens, linked, practice, actual } = portfolio
   if (!wallet) return <NoWallet onAdd={() => nav.open({ kind: 'wallet' })} />
+  if (portfolio.walletStatus !== 'ready' || portfolio.incomplete) return null
   if (!linked)
     return (
       <div className="empty">
@@ -71,7 +70,7 @@ function Comparison({ nav, portfolio }: ScreenProps) {
           Practice<b>{balance(practice.total, nav.hidden)}</b>
         </button>
         <button onClick={() => nav.go('Home', true)}>
-          Real money<b>{balance(actual.total, nav.hidden)}</b>
+          Watch only<b>{balance(actual.total, nav.hidden)}</b>
         </button>
       </div>
       <h2>What changed?</h2>
@@ -79,29 +78,30 @@ function Comparison({ nav, portfolio }: ScreenProps) {
         Both started with {balance(session.start, nav.hidden)} on {date(session.since)}. Differences
         include wallet deposits and withdrawals.
       </p>
-      {[...mints].map((mint) => {
-        const difference =
-          ((session.holdings[mint] || 0) - (wallet.holdings[mint] || 0)) * prices[mint].usd
-        const token = tokens[mint]
-        return (
-          <button className="row" key={mint} onClick={() => nav.select(token)}>
-            <TokenIcon token={token} />
-            <span>
-              {token.name}
-              <small>{token.symbol}</small>
-            </span>
-            <b>
-              {!nav.hidden && difference > 0 ? '+' : ''}
-              {balance(difference, nav.hidden)}
-            </b>
-          </button>
-        )
-      })}
+      <div className="group">
+        {[...mints].map((mint) => {
+          const difference =
+            ((session.holdings[mint] || 0) - (wallet.holdings[mint] || 0)) * prices[mint].usd
+          const token = tokens[mint]
+          return (
+            <button className="row" key={mint} onClick={() => nav.select(token)}>
+              <TokenIcon token={token} />
+              <span>
+                {token.name}
+                <small>{token.symbol}</small>
+              </span>
+              <b>
+                {!nav.hidden && difference > 0 ? '+' : ''}
+                {balance(difference, nav.hidden)}
+              </b>
+            </button>
+          )
+        })}
+      </div>
       <p className="note">
         Practice minus watch-only wallet. Wallet snapshot at {time(wallet.time)}.{' '}
         {wallet.omitted ? wallet.omitted + ' assets omitted.' : ''}
       </p>
-      <Credit />
     </>
   )
 }

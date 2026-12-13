@@ -1,45 +1,33 @@
-# Architectural Decisions
+# Architectural decisions
 
-> Lightweight architectural decision log. Consult before changing architecture. Record meaningful decisions and their rationale, not routine implementation details. Preserve historical decisions and explicitly supersede them when necessary.
+ADR-001 through ADR-004 were reconstructed on 2026-12-13 from project discussions and `883834c`. Original decision dates are unknown. The [architecture guide](architecture.md) lists further proposals.
 
-## Decision index
-| ID | Decision | Status | Date |
-| --- | --- | --- | --- |
-| — | No decisions recorded yet | — | — |
+## Accepted in project discussions
 
-Statuses: Proposed, Accepted, Rejected, Superseded.
+### ADR-001 · Mobile-first practice and forward comparison
 
-## Decision records
+The owner prioritized a simple experience for newcomers and existing holders. Distinct modes separate virtual trades from watched funds. A configurable budget lets users start without a wallet. Mirroring gives both portfolios a common starting point.
 
-Add new records using the template below. Assign a unique ID (for example, ADR-001); coordinate IDs when working in parallel. Update the index and reference affected code or documentation. Do not treat a proposed decision as approved.
+The owner excluded historical replay because past market behavior may be misleading. [Compare](../app/_screens/compare.tsx) uses paired observations from the mirror onward. The displayed gap includes wallet deposits and withdrawals, so it cannot isolate trading performance.
 
-<!--
-### ADR-XXX: Decision title
-- Date: YYYY-MM-DD
-- Status: Proposed / Accepted / Rejected / Superseded
-- Supersedes / superseded by: None or ADR-XXX
+### ADR-002 · Split the frontend by responsibility
 
-#### Context
-What problem or constraint required a decision?
+The owner requested smaller modules and short explanatory comments for maintainability. [The page](../app/page.tsx) coordinates screens and dialogs. Hooks own browser effects, while portfolio rules live in `lib/`. This allows [session tests](../tests/session.test.mjs) to run independently of React. Changes spanning the UI and state require tracing the shared hooks.
 
-#### Decision
-What was chosen? What is its scope?
+## Implemented in the foundation
 
-#### Alternatives considered
-What other approaches were considered, and why were they not selected?
+These records describe the code. Formal approval and the original reasons for choosing specific technologies are unknown.
 
-#### Rationale
-Why is this approach appropriate for this project?
+### ADR-003 · Browser-owned session and foreground plans
 
-#### Consequences
-Benefits, trade-offs, risks, and migration or operational implications.
+[Local storage](../app/_hooks/use-session.ts) supports single-device practice without a server account. Clearing browser data loses the session. The [plan runner](../app/_hooks/use-plan-runner.ts) checks due buys while visible and on return. A successful fill skips missed intervals. Failed attempts remain due. Closed tabs cannot execute plans.
 
-#### References
-Relevant source paths, pull requests, or related decision IDs.
--->
+### ADR-004 · Server-side data access and quote-only trading
 
-## Maintenance
-- Record decisions that materially affect architecture, data models, security, public interfaces, infrastructure, or major technology choices.
-- Do not silently rewrite previously accepted decisions; add a new record if the direction changes.
-- When reconstructing historical decisions, distinguish observed implementation from verified rationale.
-- Reflect accepted, implemented architectural changes in CONTEXT.md and outstanding implementation work in PROGRESS.md.
+[Next.js routes](../app/api) keep provider credentials server-side. [Practice quotes](../app/api/quote/route.ts) use a current swap route without requesting a wallet signature. A token can have a displayed price and still lack a route. Provider availability limits practice trading.
+
+## Subsequent changes
+
+### ADR-005 · Preserve wallet quantities independently of metadata
+
+Implemented 2026-12-13. A metadata outage could look like a sale. The [wallet route](../app/api/wallet/route.ts) keeps quantities for selected mints and gives copied holdings priority within the existing lookup limit. This can exclude newly acquired tokens. Pausing comparison until required details return leaves gaps in history but avoids recording a false change.

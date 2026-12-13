@@ -1,37 +1,35 @@
-# Project Progress
+# Project progress
 
-> Shared working state for agents. Re-read before editing, preserve unrelated entries, and update after meaningful work. Keep this file concise; Git holds detailed change history.
+Updated 2026-12-13 · `main` · Foundation commit `883834c`
 
-Last meaningful update: TBD (YYYY-MM-DD)
+## Implemented
 
-## Current focus
-Summarize the current milestone and immediate priorities.
+- Home, Explore, Plans and Compare support live token discovery, virtual buys and sells, recurring practice buys, public wallet tracking and independent wallet mirroring.
+- The light interface uses lilac for Practice and mint for Watch only. Home shows portfolio bars after activity. Explore shows market trends, and Compare labels its solid and dashed lines.
+- [Portfolio charts](../lib/timeline.ts) use elapsed time and mark gaps longer than five minutes. The in-app Back button restores the previous list position after viewing a token.
+- [Wallet checks](../tests/wallet.test.mjs) cover copied mint priority, incomplete data, recovery and confirmed removals. Failed refreshes block copying stale balances.
+- The frontend split is in the foundation commit. [app/page.tsx](../app/page.tsx) coordinates the extracted screens, dialogs, components and hooks. The [architecture guide](architecture.md) maps them.
+- [README](../README.md) includes local setup, a demo walkthrough, provider attribution and three screenshots. It reports no production deployment.
 
 ## In progress
-| Task | Owner / branch or worktree | Status / next action | Updated |
-| --- | --- | --- | --- |
-| — | — | No tasks recorded yet | — |
 
-Record ownership when working in parallel. Do not assume that another agent's task is abandoned.
+No active implementation owner is recorded. Add the task, owner, branch or worktree, and next action here when working in parallel.
 
-## Next up
-- [ ] TBD
+## Suggested next steps
 
-## Blockers and known issues
-Record the impact, relevant source paths, and next action. Distinguish confirmed issues from suspected ones.
+1. **Check a live wallet** with more than 12 non-core mints and verify copied holdings across refreshes. Holdings outside the selection still count as omitted.
+2. **Check first-time use.** Can a newcomer find Watch only in the balance menu and tell what copying a wallet replaces?
+3. **Before public use**, address retries that can outlast the browser's 18-second timeout and add quotas for paid endpoints. See [provider helpers](../lib/providers.ts) and [request handling](../lib/request.ts).
+4. **Harden local sessions.** Validate restored data and coordinate plan execution across tabs. Use one active tab until competing writes are handled.
 
-## Recently completed
-Record meaningful completed work only, with date, outcome, and relevant paths or commit references where available. Keep recent entries; remove obsolete detail.
+Real recurring purchases remain undecided. Solana recurring delegation is a preference from planning, with feasibility and execution design still open.
 
-## Verification and handoff
-Record checks actually run, their results, any checks not run, and remaining risks. Never claim a check passed without running it.
+## Hackathon handoff
 
-- Checks run: Not recorded
-- Checks not run / limitations: Not recorded
-- Handoff / next action: TBD
+The original brief targets 15 December 2026 at 9 PM IST. Verify the live app, public GitHub repository and demo video of up to three minutes before submission. Their public links and submission status are unknown.
 
-## Maintenance
-- Update existing task entries rather than duplicating them.
-- Preserve other agents' work and re-read this file immediately before writing.
-- Keep durable project knowledge in CONTEXT.md and architectural rationale in DECISIONS.md.
-- For separate branches or worktrees, synchronize through the project's Git workflow; this file is not a live shared lock.
+## Verification
+
+On 2026-12-13, type checks, 27 tests and the production build passed. Chrome checks with simulated portfolios verified chart gaps, continuous histories and Explore scroll restoration at 320, 390, 430 and 1180 px.
+
+Earlier checks used live quotes for a virtual SOL buy, partial sale and reload. Simulated responses covered trading, search, plans, wallet copying, failed refreshes and comparison. No live wallet was connected.

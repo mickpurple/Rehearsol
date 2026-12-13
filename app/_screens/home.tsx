@@ -1,21 +1,20 @@
 import {
+  ArrowRight,
   ArrowRightLeft,
   ArrowUpRight,
-  CalendarPlus,
-  ChevronRight,
   Copy,
   Eye,
   EyeOff,
-  History,
+  Pencil,
+  Plus,
 } from 'lucide-react'
 import { holdingMints } from '@/lib/dashboard'
-import { date, money, number, short, time } from '@/lib/format'
-import { core, known, SOL, USD } from '@/lib/tokens'
+import { money, short, time } from '@/lib/format'
+import { core, USD } from '@/lib/tokens'
 import { Chart } from '../_components/chart'
-import { Balance, Change, Rings } from '../_components/ui'
+import { Balance, Change, Rings, Spark } from '../_components/ui'
 import { Modes, NoWallet, Screen, type ScreenProps } from '../_components/screen'
-import { Credit, PriceRow } from '../_components/token-list'
-import { useChart } from '../_hooks/use-market'
+import { PriceRow } from '../_components/token-list'
 
 const featured = core.filter((token) => token.mint !== USD).slice(0, 3)
 
@@ -26,7 +25,10 @@ export function Home({ nav, portfolio }: ScreenProps) {
   const missing = nav.real ? actual.missing : practice.missing
   const hero = (
     <>
-      <Modes nav={nav} hasWallet={!!wallet} />
+      <div className="modeRow">
+        <Modes nav={nav} hasWallet={!!wallet} />
+        {!nav.real && <Privacy nav={nav} />}
+      </div>
       {(!nav.real || wallet) && <Overview nav={nav} portfolio={portfolio} />}
     </>
   )
@@ -44,12 +46,11 @@ export function Home({ nav, portfolio }: ScreenProps) {
                 disabled={!canMirror}
                 onClick={() => nav.open({ kind: 'mirror' })}
               >
-                <Copy /> Mirror into practice
+                <Copy /> Copy to practice
               </button>
-              <p className="note">
-                Watch-only wallet ·{' '}
+              <p className="note watchNote">
                 {wallet.omitted ? wallet.omitted + ' unsupported or unpriced assets omitted. ' : ''}
-                No trades or transfers.
+                No trades or transfers
               </p>
             </>
           ) : (
@@ -58,34 +59,31 @@ export function Home({ nav, portfolio }: ScreenProps) {
                 <ArrowRightLeft /> Practice trade
               </button>
               <button className="secondary" onClick={() => nav.pick('plan')}>
-                <CalendarPlus /> New plan
+                <Plus /> New plan
               </button>
             </div>
           )}
-          <button className="compareLink" onClick={() => nav.go('Compare')}>
-            <Rings />
-            Compare with {nav.real ? 'practice' : 'wallet'}
-            <ArrowUpRight />
-          </button>
           <div className="heading">
             <h2>Holdings</h2>
-            {!nav.real && (
+            {!nav.real && portfolio.touched && (
               <button className="link" onClick={() => nav.open({ kind: 'history' })}>
-                <History /> History
+                History
               </button>
             )}
           </div>
           {missing > 0 && <p className="note">{missing} holding(s) awaiting prices.</p>}
-          {mints.map((mint) => (
-            <PriceRow
-              key={mint}
-              token={tokens[mint]}
-              price={prices[mint]}
-              quantity={holdings[mint]}
-              hidden={nav.hidden}
-              onSelect={nav.select}
-            />
-          ))}
+          <div className="group">
+            {mints.map((mint) => (
+              <PriceRow
+                key={mint}
+                token={tokens[mint]}
+                price={prices[mint]}
+                quantity={holdings[mint]}
+                hidden={nav.hidden}
+                onSelect={nav.select}
+              />
+            ))}
+          </div>
           {!mints.length && (
             <p className="note">
               {nav.real ? 'No supported tokens in this wallet.' : 'Waiting for the USDC rate…'}
@@ -94,110 +92,110 @@ export function Home({ nav, portfolio }: ScreenProps) {
           {mints.length <= 1 && (
             <>
               <div className="heading">
-                <h3>Markets · 24h</h3>
+                <h2 aria-label="Markets · 24h">Markets</h2>
                 <button className="link" onClick={() => nav.go('Explore')}>
-                  See all <ChevronRight />
+                  See all <ArrowUpRight />
                 </button>
               </div>
-              {featured.map((token) => (
-                <PriceRow
-                  key={token.mint}
-                  token={token}
-                  price={prices[token.mint]}
-                  onSelect={nav.select}
-                />
-              ))}
+              <div className="group">
+                {featured.map((token) => (
+                  <PriceRow
+                    key={token.mint}
+                    token={token}
+                    price={prices[token.mint]}
+                    retry={nav.retry}
+                    onSelect={nav.select}
+                  />
+                ))}
+              </div>
             </>
           )}
-          <Credit />
+          {nav.real ? (
+            <button className="compareCard" onClick={() => nav.go('Compare')}>
+              <Rings />
+              <span>
+                <strong>Compare portfolios</strong>
+                {portfolio.linked
+                  ? 'See how your practice choices compare with this wallet.'
+                  : 'Make a practice copy to see how your choices play out.'}
+              </span>
+              <Spark />
+            </button>
+          ) : (
+            <button className="compareLink" onClick={() => nav.go('Compare')}>
+              <Rings /> Compare with wallet <ArrowRight />
+            </button>
+          )}
         </>
       )}
     </Screen>
   )
 }
 
+function Privacy({ nav }: Pick<ScreenProps, 'nav'>) {
+  return (
+    <button
+      className="privacy"
+      aria-label={nav.hidden ? 'Show amounts' : 'Hide amounts'}
+      onClick={nav.toggleHidden}
+    >
+      {nav.hidden ? <EyeOff /> : <Eye />}
+    </button>
+  )
+}
+
 function Overview({ nav, portfolio }: ScreenProps) {
   const { real, hidden } = nav
-  const { session, prices, actual, practice, wallet, linked, touched } = portfolio
+  const { session, actual, practice, wallet, linked, touched } = portfolio
   const valuation = real ? actual : practice
   const delta = practice.total - session.start
-  const sol = prices[SOL]
-  // Show the SOL market until there are enough observations for a portfolio chart.
-  const showHistory = session.ticks.length > 1 && (real ? linked : touched)
-  const chart = useChart(!real && !showHistory ? SOL : undefined, nav.retry)
+  // Until the portfolio has history, the market rows carry the price charts.
+  const history = real ? session.ticks.filter((point) => point.wallet !== undefined) : session.ticks
+  const showHistory = history.length > 1 && (real ? linked : touched)
 
   return (
     <>
-      <div className="eyeline">
-        {real ? 'Wallet' : 'Virtual'} balance
-        <button aria-label={hidden ? 'Show amounts' : 'Hide amounts'} onClick={nav.toggleHidden}>
-          {hidden ? <EyeOff /> : <Eye />}
-        </button>
-      </div>
-      {hidden ? (
-        <h1>••••••</h1>
-      ) : valuation.missing || (!real && session.pendingUSD) ? (
-        <h1>—</h1>
-      ) : (
-        <Balance value={valuation.total} />
-      )}
+      <h1 className="amount">
+        {hidden ? (
+          '••••••'
+        ) : valuation.missing || (real ? portfolio.incomplete : session.pendingUSD) ? (
+          '—'
+        ) : (
+          <Balance value={valuation.total} />
+        )}
+      </h1>
       {real && wallet ? (
-        <p className="tiny">
-          Watch only · {short(wallet.address)} · {time(wallet.time)}
-        </p>
+        <div className="intro">
+          <Privacy nav={nav} /> {short(wallet.address)} <span>·</span> {time(wallet.time)}
+        </div>
       ) : !touched ? (
         <div className="intro">
-          <span>
-            {hidden
-              ? 'Virtual USDC'
-              : session.pendingUSD
-                ? 'Getting USDC rate…'
-                : 'Started with ' + money(session.start).split('.')[0]}
+          <span title={hidden ? undefined : 'Started with ' + money(session.start)}>
+            {!hidden && session.pendingUSD ? 'Getting USDC rate…' : 'Virtual funds'}
           </span>
+          <span>•</span>
           <button className="link" onClick={() => nav.open({ kind: 'balance' })}>
-            Change balance
+            <Pencil /> Edit balance
           </button>
         </div>
       ) : (
         !practice.missing &&
         !hidden && (
           <div className="intro">
-            <Change
-              value={delta}
-              label={
-                money(Math.abs(delta)) +
-                ' (' +
-                number(Math.abs((delta / session.start) * 100), 2) +
-                '%)'
-              }
-            />
-            since start
+            <Change value={(delta / session.start) * 100} />
+            <span>
+              {delta > 0 ? '+' : ''}
+              {money(delta)} since start
+            </span>
           </div>
         )
       )}
-      {showHistory ? (
-        <>
-          <small className="chartLabel">Portfolio · since {date(session.since)}</small>
-          <Chart
-            values={session.ticks.map((point) =>
-              real ? (point.wallet ?? actual.total) : point.practice,
-            )}
-            label="Portfolio observations since start"
-          />
-        </>
-      ) : (
-        !real && (
-          <button className="marketChart" onClick={() => nav.select(known[SOL])}>
-            <span>
-              SOL · 24h · {sol && money(sol.usd, true)} <ChevronRight />
-            </span>
-            {chart ? (
-              <Chart values={chart} label="Solana price over the last day" />
-            ) : (
-              <div className="nochart">Loading SOL chart…</div>
-            )}
-          </button>
-        )
+      {showHistory && (
+        <Chart
+          values={history.map((point) => (real ? point.wallet! : point.practice))}
+          label="Portfolio observations since start"
+          times={history.map((point) => point.time)}
+        />
       )}
     </>
   )
