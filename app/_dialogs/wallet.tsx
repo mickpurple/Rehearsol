@@ -100,7 +100,7 @@ export function MirrorWallet({ nav, portfolio }: ScreenProps) {
 
   function mirror() {
     if (!wallet || !canMirror) return
-    update((current) => mirrorWallet(current, wallet, actual.total))
+    update((current) => mirrorWallet(current, wallet, actual.total, portfolio.prices))
     nav.go('Home', false)
     nav.notify('Practice copy created. Your wallet stays read-only.')
   }

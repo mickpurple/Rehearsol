@@ -48,12 +48,12 @@ test('market requests prioritize holdings and deduplicate non-core mints', () =>
 
 test('a mirror starts fresh and only copies priced positions, keeping the full wallet snapshot', () => {
   const previous = watchWallet(
-    addPlan(settle(funded(), sol, quote, undefined, now), sol, plan),
+    addPlan(settle(funded(), sol, quote, 1, undefined, now), sol, plan),
     wallet,
   )
   const view = portfolioValues(previous, prices)
   assert.equal(view.wallet.omitted, 3)
-  const copy = mirrorWallet(previous, view.wallet, view.actual.total)
+  const copy = mirrorWallet(previous, view.wallet, view.actual.total, prices)
   assert.deepEqual(copy.holdings, { [SOL]: 2 })
   assert.deepEqual(copy.copied, [SOL])
   assert.notEqual(copy.holdings, view.wallet.holdings)
@@ -65,11 +65,11 @@ test('a mirror starts fresh and only copies priced positions, keeping the full w
 
 test('losing the price of a copied asset pauses comparison even after a practice sale', () => {
   const all = { ...prices, custom: { usd: 5 } }
-  const session = mirrorWallet(watchWallet(funded(), wallet), wallet, 205)
+  const session = mirrorWallet(watchWallet(funded(), wallet), wallet, 205, all)
   const first = observe(session, all, now)
   assert.deepEqual(first.ticks, [{ time: now, practice: 205, wallet: 205 }])
   const sale = { input: 'custom', output: USD, amount: 1, received: 5, time: now }
-  const sold = settle(first, wallet.tokens[0], sale, undefined, now)
+  const sold = settle(first, wallet.tokens[0], sale, 1, undefined, now)
   const view = portfolioValues(sold, prices)
   assert.equal(view.practice.missing, 0)
   assert.equal(view.actual.missing, 1)
@@ -77,7 +77,10 @@ test('losing the price of a copied asset pauses comparison even after a practice
 })
 
 test('changing or removing the watch address leaves practice holdings independent', () => {
-  const session = mirrorWallet(watchWallet(funded(), wallet), wallet, 205)
+  const session = mirrorWallet(watchWallet(funded(), wallet), wallet, 205, {
+    ...prices,
+    custom: { usd: 5 },
+  })
   assert.equal(watchWallet(session, { ...wallet, time: now + 1 }).mirror, wallet.address)
   for (const replacement of [undefined, { ...wallet, address: 'different' }]) {
     const next = watchWallet(session, replacement)
@@ -100,7 +103,7 @@ test('duplicate plans are rejected and resuming starts a fresh interval', () => 
 
 test('a delayed plan quote cannot fill after pausing, removal or another fill', () => {
   const scheduled = addPlan(funded(), sol, plan)
-  const fill = (session) => settle(session, sol, quote, plan, now)
+  const fill = (session) => settle(session, sol, quote, 1, plan, now)
   assert.throws(() => fill(togglePlan(scheduled, plan, now)), /Plan changed/)
   assert.throws(() => fill({ ...scheduled, plans: [] }), /Plan changed/)
   const filled = fill(scheduled)
@@ -110,8 +113,8 @@ test('a delayed plan quote cannot fill after pausing, removal or another fill', 
 
 test('a manual trade while a plan quote is pending cannot overspend USDC', () => {
   const scheduled = addPlan(funded(), sol, plan)
-  const manual = settle(scheduled, sol, { ...quote, amount: 95, received: 0.95 }, undefined, now)
-  assert.throws(() => settle(manual, sol, quote, plan, now), /Insufficient/)
+  const manual = settle(scheduled, sol, { ...quote, amount: 95, received: 0.95 }, 1, undefined, now)
+  assert.throws(() => settle(manual, sol, quote, 1, plan, now), /Insufficient/)
   assert.equal(manual.holdings[USD], 5)
   assert.equal(manual.plans[0].due, plan.due)
   assert.equal(manual.trades.length, 1)

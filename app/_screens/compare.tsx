@@ -1,5 +1,6 @@
 import { holdingMints } from '@/lib/dashboard'
-import { balance, date, time } from '@/lib/format'
+import { balance, date, percent, time } from '@/lib/format'
+import { HoldingComparison } from '../_components/performance'
 import { Chart } from '../_components/chart'
 import { Balance, Rings, TokenIcon } from '../_components/ui'
 import { NoWallet, Screen, type ScreenProps } from '../_components/screen'
@@ -16,11 +17,11 @@ export function Compare({ nav, portfolio }: ScreenProps) {
         <>
           <Balance value={Math.abs(delta)} />
           <div className="intro">
-            {delta === 0
+            {Math.abs(delta) < 0.005
               ? 'Portfolios are even'
               : delta > 0
-                ? 'Practice is ahead'
-                : 'Your wallet is ahead'}
+                ? 'More in practice'
+                : 'More in your wallet'}
           </div>
           {paired.length >= 2 && (
             <Chart
@@ -68,16 +69,23 @@ function Comparison({ nav, portfolio }: ScreenProps) {
       <div className="totals">
         <button onClick={() => nav.go('Home', false)}>
           Practice<b>{balance(practice.total, nav.hidden)}</b>
+          {!nav.hidden && (
+            <small>{percent(practice.total - session.start, session.start)} since copy</small>
+          )}
         </button>
         <button onClick={() => nav.go('Home', true)}>
           Watch only<b>{balance(actual.total, nav.hidden)}</b>
+          {!nav.hidden && (
+            <small>{percent(actual.total - session.start, session.start)} since copy</small>
+          )}
         </button>
       </div>
-      <h2>What changed?</h2>
       <p className="note">
-        Both started with {balance(session.start, nav.hidden)} on {date(session.since)}. Differences
-        include wallet deposits and withdrawals.
+        Both started with {balance(session.start, nav.hidden)} on {date(session.since)}. Wallet
+        changes include deposits and withdrawals.
       </p>
+      <HoldingComparison nav={nav} portfolio={portfolio} />
+      <h2>Holdings difference</h2>
       <div className="group">
         {[...mints].map((mint) => {
           const difference =

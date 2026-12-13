@@ -13,6 +13,7 @@ export function Explore({ nav, portfolio }: ScreenProps) {
       <Discovery
         discovery={nav.discovery}
         prices={portfolio.prices}
+        session={portfolio.session}
         retry={nav.retry}
         onSelect={nav.select}
       />

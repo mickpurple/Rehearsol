@@ -33,7 +33,7 @@ export function usePlanRunner({ active, latest, update, prices, notify }: Runner
       decimals: token.decimals,
     })
     // Settlement rechecks the balance and whether the plan was paused or removed.
-    update((current) => settle(current, token, quote, plan))
+    update((current) => settle(current, token, quote, prices[USD]?.usd, plan))
     notify('Practice plan filled · ' + token.symbol)
   })
 

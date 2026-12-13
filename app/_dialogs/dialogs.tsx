@@ -5,6 +5,7 @@ import { Deal } from './deal'
 import { Sheet } from '../_components/ui'
 import type { ScreenProps } from '../_components/screen'
 import { Discovery } from '../_components/token-list'
+import { Performance } from '../_components/performance'
 import type { Modal } from '../_hooks/use-navigation'
 import { PracticeBalance, PracticeHistory, Settings } from './settings'
 import { MirrorWallet, WatchWallet } from './wallet'
@@ -20,6 +21,7 @@ function title(modal: Modal) {
     mirror: 'Mirror this wallet',
     balance: 'Practice balance',
     history: 'Practice history',
+    analysis: 'Practice P&L',
     buy: 'Practice buy',
     sell: 'Practice sell',
     plan: 'New practice plan',
@@ -36,6 +38,8 @@ export function Dialogs({ nav, portfolio, modal }: DialogProps) {
 
 function Content({ nav, portfolio, modal }: DialogProps) {
   switch (modal.kind) {
+    case 'analysis':
+      return <Performance nav={nav} portfolio={portfolio} />
     case 'settings':
       return <Settings nav={nav} portfolio={portfolio} />
     case 'balance':
@@ -51,6 +55,7 @@ function Content({ nav, portfolio, modal }: DialogProps) {
         <Discovery
           discovery={nav.discovery}
           prices={portfolio.prices}
+          session={portfolio.session}
           picking
           onSelect={(token) => nav.open({ kind: modal.purpose, token })}
         />
@@ -62,7 +67,7 @@ function Content({ nav, portfolio, modal }: DialogProps) {
   const { session, prices, offline, update } = portfolio
   function fill(quote: Quote) {
     try {
-      update((current) => settle(current, token, quote))
+      update((current) => settle(current, token, quote, prices[USD]?.usd))
       nav.go('Home', false)
       nav.notify(
         'Practice ' + (quote.input === USD ? 'buy' : 'sale') + ' complete · ' + token.symbol,

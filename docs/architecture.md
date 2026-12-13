@@ -9,6 +9,8 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 | Change the Home balance or portfolio chart | [Home](../app/_screens/home.tsx) and [Chart](../app/_components/chart.tsx) |
 | Change the header, mode switch or tabs | [Screen](../app/_components/screen.tsx) and [navigation](../app/_hooks/use-navigation.ts) |
 | Change token search or picker results | [Discovery](../app/_components/token-list.tsx) and [search requests](../app/_hooks/use-discovery.ts) |
+| Change watchlists, sorting or risk thresholds | [Discovery rules](../lib/discovery.ts) and [pool discovery](../app/api/discover/route.ts) |
+| Change P&L or the holding comparison | [Ledger and calculations](../lib/analysis.ts) and [performance views](../app/_components/performance.tsx) |
 | Edit a token’s details or comparison | [Token detail](../app/_screens/token-detail.tsx) and [Compare](../app/_screens/compare.tsx) |
 | Add or change a dialog | [Dialog selection](../app/_dialogs/dialogs.tsx), [settings](../app/_dialogs/settings.tsx), [wallet](../app/_dialogs/wallet.tsx) and [trade review](../app/_dialogs/deal.tsx) |
 | Change recurring buys | [Plans](../app/_screens/plans.tsx) and [the plan runner](../app/_hooks/use-plan-runner.ts) |

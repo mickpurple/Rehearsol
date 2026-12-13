@@ -1,5 +1,7 @@
-import { Search } from 'lucide-react'
-import { balance, money, number, short } from '@/lib/format'
+import { ChevronDown, Search, Star } from 'lucide-react'
+import { sortTokens, type Sort } from '@/lib/discovery'
+import type { Session } from '@/lib/session'
+import { balance, money, number, short, signedMoney } from '@/lib/format'
 import { core, known, SOL, USD, type Price, type Prices, type Token } from '@/lib/tokens'
 import type { useDiscovery } from '../_hooks/use-discovery'
 import { Sparkline } from './chart'
@@ -12,6 +14,9 @@ export function PriceRow({
   quantity,
   hidden = false,
   retry,
+  saved,
+  metric,
+  profit,
   onSelect,
 }: {
   token: Token
@@ -19,6 +24,9 @@ export function PriceRow({
   quantity?: number
   hidden?: boolean
   retry?: number
+  saved?: boolean
+  metric?: Sort
+  profit?: number
   onSelect: (token: Token) => void
 }) {
   const change = price?.change
@@ -39,6 +47,7 @@ export function PriceRow({
       <TokenIcon token={token} />
       <span>
         <strong>{token.name}</strong>
+        {saved && <Star className="savedMark" aria-label="On watchlist" />}
         <small>
           {quantity != null && !hidden ? number(quantity, quantity >= 1 ? 4 : 9) + ' ' : ''}
           {token.symbol}
@@ -50,11 +59,17 @@ export function PriceRow({
       )}
       <span className="right">
         <b>{amount}</b>
-        {quantity == null && change != null && (
-          <small title="Price change over the past 24 hours">
-            {change >= 0 ? '+' : ''}
-            {change.toFixed(2)}%
-          </small>
+        {!hidden && profit !== undefined && <small>{signedMoney(profit)} P&amp;L</small>}
+        {metric === 'volume' || metric === 'liquidity' ? (
+          <small>{price?.[metric] != null ? money(price[metric]) : '—'}</small>
+        ) : (
+          quantity == null &&
+          change != null && (
+            <small title="Price change over the past 24 hours">
+              {change >= 0 ? '+' : ''}
+              {change.toFixed(2)}%
+            </small>
+          )
         )}
       </span>
     </button>
@@ -64,67 +79,133 @@ export function PriceRow({
 export function Discovery({
   discovery,
   prices,
+  session,
   picking = false,
   retry,
   onSelect,
 }: {
   discovery: ReturnType<typeof useDiscovery>
   prices: Prices
+  session: Session
   picking?: boolean
   retry?: number
   onSelect: (token: Token) => void
 }) {
-  const { query, trending, message, results, search } = discovery
+  const { query, category, message, results, search, sort, setSort } = discovery
   const term = query.toLowerCase().trim()
-  const local = core.filter(
+  const saved = session.watchlist ?? []
+  const local = (category === 'watchlist' ? saved : core).filter(
     (token) =>
-      !trending &&
+      (category === 'popular' || category === 'watchlist') &&
       [token.name, token.symbol, token.mint].some((text) => text.toLowerCase().includes(term)),
   )
   // Merge local and remote matches by mint. USDC only funds trades.
   const byMint = new Map([...local, ...results].map((token) => [token.mint, token]))
   if (picking) byMint.delete(USD)
+  const recent =
+    !picking && !term && category === 'popular'
+      ? (session.recent ?? []).filter((item) => !byMint.has(item.mint))
+      : []
+  const labels = {
+    default: 'Price · 24h',
+    gains: '24h · High first',
+    losses: '24h · Low first',
+    volume: '24h volume',
+    liquidity: 'Liquidity',
+  }
+  function row(token: Token) {
+    return (
+      <PriceRow
+        key={token.mint}
+        token={token}
+        price={prices[token.mint]}
+        saved={category !== 'watchlist' && saved.some((item) => item.mint === token.mint)}
+        metric={sort}
+        retry={term ? undefined : retry}
+        onSelect={onSelect}
+      />
+    )
+  }
 
   return (
     <>
       <label className="search">
         <Search />
         <input
-          placeholder="Search name, symbol or mint"
+          placeholder={
+            category === 'watchlist' ? 'Search watchlist' : 'Search name, symbol or mint'
+          }
           aria-label="Search tokens"
           maxLength={64}
           value={query}
-          onChange={(event) => search(event.target.value)}
+          onChange={(event) =>
+            search(event.target.value, category === 'watchlist' ? 'watchlist' : 'popular')
+          }
         />
       </label>
       <div className="chips segmented">
-        <button aria-pressed={!trending} onClick={() => search('')}>
+        <button aria-pressed={category === 'popular'} onClick={() => search('')}>
           Popular
         </button>
-        <button aria-pressed={trending} onClick={() => search('', true)}>
+        <button aria-pressed={category === 'trending'} onClick={() => search('', 'trending')}>
           Trending
         </button>
+        <button aria-pressed={category === 'new'} onClick={() => search('', 'new')}>
+          New
+        </button>
+        <button aria-pressed={category === 'watchlist'} onClick={() => search('', 'watchlist')}>
+          Watchlist
+        </button>
       </div>
-      <div className="caption">
-        <span>Token</span>
-        <span>Price · 24h</span>
-      </div>
-      <div className="group markets">
-        {[...byMint.values()].map((token) => (
-          <PriceRow
-            key={token.mint}
-            token={token}
-            price={prices[token.mint]}
-            retry={term ? undefined : retry}
-            onSelect={onSelect}
-          />
-        ))}
-      </div>
-      {message || !byMint.size ? (
-        <p role="status" className="note">
-          {message || 'No matches. Try a full Solana mint address.'}
-        </p>
-      ) : null}
+      {category === 'watchlist' && !term && !byMint.size ? (
+        <div className="empty">
+          <Star />
+          <h2>{picking ? 'No tradeable favourites yet' : 'Your watchlist'}</h2>
+          <p>Open a token in Explore and tap the star to save it here.</p>
+          <button className="link" onClick={() => search('')}>
+            Browse popular tokens
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="caption">
+            <span>{term ? 'Results' : category === 'new' ? 'New pools' : 'Token'}</span>
+            <label className="mode sort">
+              {labels[sort]} <ChevronDown />
+              <select
+                aria-label="Sort tokens"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as Sort)}
+              >
+                {Object.entries(labels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="group markets">
+            {sortTokens([...byMint.values()], prices, sort).map(row)}
+          </div>
+          {message || !byMint.size ? (
+            <p role="status" className="note">
+              {message ||
+                (category === 'watchlist'
+                  ? 'No matches in your watchlist.'
+                  : category === 'new'
+                    ? 'No new pools available.'
+                    : 'No matches. Try a full Solana mint address.')}
+            </p>
+          ) : null}
+          {!!recent.length && (
+            <>
+              <h2>Recently viewed</h2>
+              <div className="group markets">{recent.map(row)}</div>
+            </>
+          )}
+        </>
+      )}
       {picking && <Credit />}
     </>
   )

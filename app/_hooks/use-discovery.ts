@@ -1,31 +1,41 @@
 import { useEffect, useState } from 'react'
+import type { Sort } from '@/lib/discovery'
 import { request, errText } from '@/lib/request'
 import type { Token } from '@/lib/tokens'
+
+type Category = 'popular' | 'trending' | 'new' | 'watchlist'
 
 // Explore and the token picker use the same search and price feed.
 export function useDiscovery(active: boolean, retry: number) {
   const [query, setQuery] = useState('')
-  const [trending, setTrending] = useState(false)
+  const [category, setCategory] = useState<Category>('popular')
+  const [sort, setSort] = useState<Sort>('default')
   const [results, setResults] = useState<Token[]>([])
   const [message, setMessage] = useState('')
 
-  function search(text: string, showTrending = false) {
+  function search(text: string, next: Category = 'popular') {
     setQuery(text)
-    setTrending(showTrending)
+    setCategory(next)
+    if (text !== query || category !== next) {
+      setResults([])
+      setMessage('')
+    }
+    if (!text) setSort('default')
   }
 
   useEffect(() => {
     const term = query.trim()
     setResults([])
     setMessage('')
-    if (!active || (!trending && term.length < 2)) return
+    if (!active || category === 'watchlist' || (category === 'popular' && term.length < 2)) return
 
     // Wait for a pause in typing and ignore responses to older searches.
     let cancelled = false
     setMessage('Searching Solana…')
     const timer = setTimeout(async () => {
       try {
-        const items = await request<Token[]>('/api/discover?q=' + encodeURIComponent(term))
+        const params = category === 'new' ? 'category=new' : 'q=' + encodeURIComponent(term)
+        const items = await request<Token[]>('/api/discover?' + params)
         if (cancelled) return
         setResults(items)
         setMessage('')
@@ -37,7 +47,7 @@ export function useDiscovery(active: boolean, retry: number) {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [active, query, trending, retry])
+  }, [active, query, category, retry])
 
-  return { query, trending, results, message, search }
+  return { active, query, category, sort, setSort, results, message, search }
 }

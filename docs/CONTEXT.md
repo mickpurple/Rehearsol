@@ -12,6 +12,7 @@ RehearSOL is the working name for a mobile-first Solana practice portfolio in th
 
 - Key holdings by mint. In [tokens.ts](../lib/tokens.ts), `USD` denotes USDC. The [wallet route](../app/api/wallet/route.ts) combines native and wrapped SOL under `SOL`. The first live USDC price converts the configurable starting budget (default $1,000) once.
 - Apply async results to the latest session. Manual trades and recurring buys share [settle](../lib/session.ts) and [portfolio math](../lib/portfolio.ts). Quotes expire after 20 seconds. Simulations exclude network fees and subsequent price changes.
+- [Practice analysis](../lib/analysis.ts) tracks USD costs, realized results and opening quantities by mint. Resetting or copying replaces that ledger. The local [watchlist and five recent tokens](../lib/discovery.ts) survive both actions.
 - Mirroring replaces practice holdings, history and plans. Disconnecting preserves the independent practice portfolio. [Wallet selection](../lib/wallet.ts) prioritizes copied mints within 12 non-core slots. [Dashboard calculations](../lib/dashboard.ts) separate raw balances from display rows and skip paired samples during incomplete or failed refreshes.
 
 ## Development

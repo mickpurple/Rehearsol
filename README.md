@@ -31,10 +31,18 @@ Run `npm test` for portfolio and session checks, `npm run check` for types, and 
 ## Try the flow
 
 1. The default $1,000 budget converts once to virtual USDC at the current rate. Use **Edit balance** on Home or reset it in Settings.
-2. Choose **Practice trade**, select SOL and review a quote. Confirm the virtual buy. Open the position to sell part of it. History and positions persist on this browser.
-3. In **Explore**, search for a name, symbol or Solana mint, or view trending tokens. Check the mint before comparing tokens with similar names. A price alone does not guarantee a swap route.
+2. Choose **Practice trade**, select SOL and review a quote. Confirm the virtual buy. Open the position to sell part of it. Tap **Profit & loss** on Home to see portfolio weights, realized gains from sales and unrealized changes on open positions. Tap a row for its average cost.
+3. In **Explore**, search by name, symbol or Solana mint. **New** shows tokens in recently created pools. A token can predate its pool. Sort by price change, volume or liquidity. Tap the star on a token page to save it to **Watchlist** for later trades and plans.
 4. In **Plans**, schedule a practice buy. The app checks for due plans while visible and on return. It attempts one current quote for each due plan and advances to the next future slot after a fill. Missed intervals are skipped. A missing quote or insufficient USDC leaves the plan due. Pause and resume to start a new interval.
 5. Open the **Practice balance** menu and choose **Watch only**. Paste a public Solana address or use the Phantom browser extension. **Copy to practice** shows the supported balance before replacing practice trades, holdings and plans. Copying creates an independent portfolio. Return to Compare after a practice trade or wallet change.
+
+## Reading results
+
+Practice P&L uses weighted average cost in USD. Copied assets start at their value when copied. Older sessions without cost records start their breakdown at the first fully priced snapshot. The original balance change stays on Home.
+
+Compare shows both current balances, including any transfers. **What if you just held?** reprices the starting quantities at current prices. The practice difference measures how trades changed the outcome relative to leaving those quantities alone, independent of later wallet activity.
+
+Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000, price moves of at least 20% in either direction and missing data. These are app thresholds. They cannot establish token legitimacy or guarantee a swap route. Check the mint before comparing tokens with similar names.
 
 ## How CoinGecko API is used
 

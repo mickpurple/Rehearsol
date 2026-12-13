@@ -66,8 +66,8 @@ export function Home({ nav, portfolio }: ScreenProps) {
           <div className="heading">
             <h2>Holdings</h2>
             {!nav.real && portfolio.touched && (
-              <button className="link" onClick={() => nav.open({ kind: 'history' })}>
-                History
+              <button className="link" onClick={() => nav.open({ kind: 'analysis' })}>
+                Profit &amp; loss <ArrowUpRight />
               </button>
             )}
           </div>
@@ -79,6 +79,11 @@ export function Home({ nav, portfolio }: ScreenProps) {
                 token={tokens[mint]}
                 price={prices[mint]}
                 quantity={holdings[mint]}
+                profit={
+                  !nav.real && mint !== USD
+                    ? portfolio.analysis?.rows.find((row) => row.mint === mint)?.profit
+                    : undefined
+                }
                 hidden={nav.hidden}
                 onSelect={nav.select}
               />

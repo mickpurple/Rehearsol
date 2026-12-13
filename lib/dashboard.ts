@@ -1,4 +1,5 @@
 import { sample, startingUnits, valueOf } from './portfolio.ts'
+import { openLedger } from './analysis.ts'
 import type { Session, Wallet } from './session.ts'
 import { known, USD, type Holdings, type Prices, type Token } from './tokens.ts'
 
@@ -9,6 +10,9 @@ export function marketMints(session: Session, selected: Token | undefined, resul
     ...session.plans.map((plan) => plan.mint),
     ...Object.keys(session.wallet?.holdings ?? {}),
     ...(selected ? [selected.mint] : []),
+    ...Object.keys(session.ledger?.positions ?? {}).filter(
+      (mint) => session.ledger?.positions[mint].openingUnits,
+    ),
     ...results.map((token) => token.mint),
   ])
   return [...mints]
@@ -35,11 +39,7 @@ export function supportedWallet(session: Session, prices: Prices): Wallet | unde
   return { ...wallet, holdings, omitted }
 }
 
-export function portfolioValues(
-  session: Session,
-  prices: Prices,
-  status: WalletStatus = 'ready',
-) {
+export function portfolioValues(session: Session, prices: Prices, status: WalletStatus = 'ready') {
   const wallet = supportedWallet(session, prices)
   const practice = valueOf(session.holdings, prices)
   const actual = valueOf(wallet?.holdings ?? {}, prices)
@@ -48,9 +48,7 @@ export function portfolioValues(
   const incomplete =
     !!wallet &&
     (!!wallet.metadataFailed ||
-      !!session.copied?.some(
-        (mint) => session.wallet?.holdings[mint] && !wallet.holdings[mint],
-      ))
+      !!session.copied?.some((mint) => session.wallet?.holdings[mint] && !wallet.holdings[mint]))
   const walletReady = !!wallet && !incomplete && !actual.missing && status === 'ready'
   const comparisonReady = linked && walletReady && !practice.missing
   return { wallet, practice, actual, linked, incomplete, walletReady, comparisonReady }
@@ -75,11 +73,16 @@ export function observe(
 ): Session {
   if (session.pendingUSD) {
     const units = startingUnits(session.pendingUSD, prices[USD].usd)
-    return { ...session, pendingUSD: undefined, holdings: { [USD]: units } }
+    const holdings = { [USD]: units }
+    const ledger = openLedger(holdings, prices, session.since, 'budget', session.pendingUSD)
+    return { ...session, pendingUSD: undefined, holdings, ledger }
   }
 
   // A partial price feed would create a false dip in the chart.
   const { practice, actual, linked, comparisonReady } = portfolioValues(session, prices, status)
+  // Old sessions lack historical entry prices. Start a dated breakdown at the first full mark.
+  if (!session.ledger && !practice.missing && practice.total > 0)
+    session = { ...session, ledger: openLedger(session.holdings, prices, now, 'snapshot') }
   if (practice.missing || (linked && !comparisonReady)) return session
   const ticks = sample(session.ticks, {
     time: now,

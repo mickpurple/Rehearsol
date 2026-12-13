@@ -1,4 +1,5 @@
-import type { Token, Holdings, Quote } from './tokens.ts'
+import type { Token, Holdings, Quote, Prices } from './tokens.ts'
+import { openLedger, recordFill, type Ledger } from './analysis.ts'
 import { DAY, applyQuote, nextDue, type Tick } from './portfolio.ts'
 
 export type Wallet = {
@@ -11,6 +12,9 @@ export type Wallet = {
 }
 export type Plan = { mint: string; amount: number; days: number; due: number; paused: boolean }
 export type Session = {
+  ledger?: Ledger
+  watchlist?: Token[]
+  recent?: Token[]
   holdings: Holdings
   tokens: Token[]
   wallet?: Wallet
@@ -25,8 +29,11 @@ export type Session = {
 }
 
 // Convert the budget once the first live USDC price arrives.
-export function fresh(amount = 1000): Session {
+export function fresh(amount = 1000, previous?: Session): Session {
   return {
+    watchlist: previous?.watchlist ?? [],
+    recent: previous?.recent ?? [],
+    wallet: previous?.wallet,
     holdings: {},
     pendingUSD: amount,
     start: amount,
@@ -47,14 +54,18 @@ export function settle(
   session: Session,
   token: Token,
   quote: Quote,
+  usdcRate: number,
   plan?: Plan,
   now = Date.now(),
 ): Session {
   if (plan && (!session.plans.includes(plan) || plan.paused || plan.due > now))
     throw Error('Plan changed. Please review it again.')
+  const holdings = applyQuote(session.holdings, quote, now)
   return {
     ...session,
-    holdings: applyQuote(session.holdings, quote, now),
+    holdings,
+    ledger:
+      session.ledger && recordFill(session.ledger, session.holdings, holdings, quote, usdcRate),
     tokens: addToken(session.tokens, token),
     trades: [quote, ...session.trades].slice(0, 150),
     plans: session.plans.map((p) => (p === plan ? { ...p, due: nextDue(p.due, p.days, now) } : p)),
@@ -68,11 +79,17 @@ export function watchWallet(session: Session, wallet?: Wallet): Session {
 }
 
 // Copy supported holdings only. Keep the full snapshot for future price checks.
-export function mirrorWallet(session: Session, wallet: Wallet, total: number): Session {
+export function mirrorWallet(
+  session: Session,
+  wallet: Wallet,
+  total: number,
+  prices: Prices,
+): Session {
+  const copy = fresh(total, session)
   return {
-    ...fresh(total),
+    ...copy,
+    ledger: openLedger(wallet.holdings, prices, copy.since, 'copy'),
     pendingUSD: undefined,
-    wallet: session.wallet,
     copied: Object.keys(wallet.holdings),
     mirror: wallet.address,
     tokens: wallet.tokens,

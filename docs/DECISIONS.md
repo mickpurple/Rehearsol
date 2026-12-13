@@ -31,3 +31,9 @@ These records describe the code. Formal approval and the original reasons for ch
 ### ADR-005 · Preserve wallet quantities independently of metadata
 
 Implemented 2026-12-13. A metadata outage could look like a sale. The [wallet route](../app/api/wallet/route.ts) keeps quantities for selected mints and gives copied holdings priority within the existing lookup limit. This can exclude newly acquired tokens. Pausing comparison until required details return leaves gaps in history but avoids recording a false change.
+
+### ADR-006 · Track average cost and compare against unchanged holdings
+
+Implemented 2026-12-13. The [ledger](../lib/analysis.ts) updates both sides of each virtual fill at the same USDC dollar rate. Weighted average cost survives trade history trimming without retaining individual lots. Legacy sessions start from a dated snapshot because earlier entry prices are unavailable.
+
+Compare retains the actual balance difference from ADR-001. A second comparison reprices the opening quantities to isolate practice decisions from later wallet transfers. It requires current prices even for sold opening assets.

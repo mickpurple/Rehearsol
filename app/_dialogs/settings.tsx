@@ -46,7 +46,7 @@ export function PracticeBalance({ nav, portfolio }: ScreenProps) {
 
   function reset() {
     // The watched wallet is separate from the practice budget.
-    portfolio.update((current) => ({ ...fresh(amount), wallet: current.wallet }))
+    portfolio.update((current) => fresh(amount, current))
     nav.go('Home', false)
   }
 

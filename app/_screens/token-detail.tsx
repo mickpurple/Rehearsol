@@ -1,14 +1,22 @@
-import { CalendarPlus, ChevronRight, Copy, Layers } from 'lucide-react'
+import { useEffect } from 'react'
+import { CalendarPlus, ChevronRight, Copy, Layers, Star } from 'lucide-react'
+import { remember, riskNotes, toggleWatch } from '@/lib/discovery'
 import { money, quantity, short, time } from '@/lib/format'
 import { known, USD, type Token } from '@/lib/tokens'
+import { PositionDetails } from '../_components/performance'
 import { Chart } from '../_components/chart'
 import { Change, TokenIcon } from '../_components/ui'
 import { Screen, type ScreenProps } from '../_components/screen'
 import { useChart } from '../_hooks/use-market'
 
 export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: Token }) {
-  const { prices, session } = portfolio
+  const { prices, session, update } = portfolio
   const price = prices[token.mint]
+  const saved = session.watchlist?.some((item) => item.mint === token.mint) ?? false
+  const risks = riskNotes(token, price)
+  useEffect(() => {
+    update((current) => remember(current, token))
+  }, [token, update])
   const unitPrice = price ? money(price.usd, true) : '—'
   // A token can still have a balance while its price or metadata is missing.
   const holdings = nav.real ? session.wallet?.holdings : session.holdings
@@ -32,6 +40,17 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
       <div className="pair">
         <TokenIcon token={token} />
         <h2>{token.name}</h2>
+        <button
+          className="round watchStar"
+          aria-label={saved ? 'Remove from watchlist' : 'Add to watchlist'}
+          aria-pressed={saved}
+          onClick={() => {
+            update((current) => toggleWatch(current, token))
+            nav.notify(saved ? 'Removed from watchlist' : 'Added to watchlist')
+          }}
+        >
+          <Star fill={saved ? 'currentColor' : 'none'} />
+        </button>
       </div>
       <h1 className="unitPrice" data-precise={unitPrice.length > 12}>
         {unitPrice}
@@ -91,6 +110,7 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
         )}
         <ChevronRight />
       </button>
+      <PositionDetails nav={nav} portfolio={portfolio} mint={token.mint} />
       <h2>Market details</h2>
       <div className="group">
         <div className="summary">
@@ -103,7 +123,7 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           24h volume<b>{price?.volume != null ? money(price.volume) : '—'}</b>
         </div>
         <div className="summary">
-          Pool reserves<b>{price?.liquidity != null ? money(price.liquidity) : '—'}</b>
+          Liquidity<b>{price?.liquidity != null ? money(price.liquidity) : '—'}</b>
         </div>
         <div className="summary">
           Solana mint
@@ -112,11 +132,13 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           </button>
         </div>
       </div>
-      {!known[token.mint] && (
-        <p className="warn">
-          Check the mint. Different tokens can share a name. Low liquidity can make selling
-          difficult.
-        </p>
+      {risks.length > 0 && (
+        <div className="warn riskNotes">
+          <strong>Things to check</strong>
+          {risks.map((note) => (
+            <div key={note}>{note}</div>
+          ))}
+        </div>
       )}
       <p className="note">
         {price ? price.source + ' · ' + time(price.time) : 'No price available'} · Charts show

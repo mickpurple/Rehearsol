@@ -7,7 +7,7 @@ export type Tab = (typeof tabs)[number]
 
 // Only trade and plan dialogs need a selected token.
 export type Modal =
-  | { kind: 'settings' | 'wallet' | 'mirror' | 'balance' | 'history' }
+  | { kind: 'settings' | 'wallet' | 'mirror' | 'balance' | 'history' | 'analysis' }
   | { kind: 'picker'; purpose: 'buy' | 'plan' }
   | { kind: 'buy' | 'sell' | 'plan'; token: Token }
 
@@ -50,7 +50,7 @@ export function useNavigation() {
   }
 
   function select(token: Token) {
-    listPosition.current = window.scrollY
+    if (!detail) listPosition.current = window.scrollY
     setDetail(token)
     open(null)
     window.scrollTo(0, 0)

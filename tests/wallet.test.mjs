@@ -15,7 +15,7 @@ const wallet = {
   omitted: 0,
   metadataFailed: false,
 }
-const mirrored = mirrorWallet(watchWallet(fresh(), wallet), wallet, 110)
+const mirrored = mirrorWallet(watchWallet(fresh(), wallet), wallet, 110, prices)
 
 test('wallet reads combine wrapped and native SOL and reject incomplete RPC results', () => {
   const info = { mint: SOL, tokenAmount: { uiAmountString: '0.5' } }

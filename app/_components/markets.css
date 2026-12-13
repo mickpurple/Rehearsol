@@ -26,6 +26,7 @@
   margin-top: 7px;
 }
 .segmented button {
+  flex: 1 1 auto;
   min-height: 34px;
   font-size: 15px;
   background: transparent;
@@ -42,6 +43,30 @@
   font-size: 14px;
   color: var(--muted);
   margin: 11px 3px 0;
+}
+.mode.sort {
+  min-height: 32px;
+  margin-block: -6px;
+  font-size: 14px;
+}
+.mode.sort svg.lucide {
+  width: 15px;
+}
+.row svg.savedMark {
+  display: inline;
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  color: var(--accent-ink);
+  fill: currentColor;
+}
+.watchStar[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.riskNotes {
+  display: grid;
+  gap: 6px;
 }
 
 /* List dividers line up with the outer edges of the token icons and amounts. */
@@ -226,6 +251,9 @@ figcaption {
   font-size: 14px;
 }
 @media (max-width: 379px) {
+  .segmented button {
+    font-size: 13px;
+  }
   .group {
     padding-inline: 11px;
   }

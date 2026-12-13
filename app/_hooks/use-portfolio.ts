@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { analyze } from '@/lib/analysis'
+import type { useDiscovery } from './use-discovery'
 import { hasActivity, marketMints, observe, portfolioValues } from '@/lib/dashboard'
 import { known, type Token } from '@/lib/tokens'
 import { useMarket } from './use-market'
@@ -10,12 +12,14 @@ export type Portfolio = ReturnType<typeof usePortfolio>
 
 export function usePortfolio(
   selected: Token | undefined,
-  results: Token[],
+  discovery: ReturnType<typeof useDiscovery>,
   retry: number,
   notify: (message: string) => void,
 ) {
   const { ready, storageError, session, update, latest } = useSession()
-  const mints = marketMints(session, selected, results)
+  const { active, category, results } = discovery
+  const local = category === 'watchlist' ? session.watchlist : session.recent
+  const mints = marketMints(session, selected, active ? [...results, ...(local ?? [])] : [])
   const market = useMarket(ready, mints, retry)
   const { prices, live, refreshing } = market
   const walletStatus = useWalletRefresh(session, retry, update)
@@ -49,6 +53,7 @@ export function usePortfolio(
     ...market,
     ...values,
     session,
+    analysis: analyze(session, prices),
     update,
     ready,
     storageError,

@@ -213,6 +213,30 @@ article p {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.totals small {
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.driver {
+  border-top: 1px solid var(--line);
+}
+.resultHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.resultHead strong {
+  font: 650 31px/1.2 var(--display);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.resultHead + .note {
+  margin-top: -8px;
+}
+dialog .results .summary + .summary {
+  margin-top: 0;
+}
 @media (max-width: 359px) {
   .intro {
     gap: 7px;

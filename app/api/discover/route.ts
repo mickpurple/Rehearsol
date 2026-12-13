@@ -1,7 +1,9 @@
 import { chain, error, valid } from '@/lib/providers'
 import { metadata, jupiterTokens } from '@/lib/market'
 export async function GET(req: Request) {
-  const q = (new URL(req.url).searchParams.get('q') || '').trim()
+  const params = new URL(req.url).searchParams
+  const q = (params.get('q') || '').trim()
+  const newest = !q && params.get('category') === 'new'
   if (q.length > 64 || q.length === 1) return error('Enter at least two characters.', 400)
   try {
     if (valid(q)) {
@@ -11,12 +13,16 @@ export async function GET(req: Request) {
     const response = await chain(
       q
         ? 'search/pools?network=solana&include=base_token&query=' + encodeURIComponent(q)
-        : 'networks/solana/trending_pools?include=base_token',
+        : newest
+          ? 'networks/solana/new_pools?include=base_token'
+          : 'networks/solana/trending_pools?include=base_token',
       120,
     )
     const tokens = (response.included || []).map(metadata).filter(Boolean)
     return Response.json(tokens.slice(0, 10))
   } catch {
+    // Trending tokens cannot stand in for newly created pools.
+    if (newest) return error('New pools are unavailable. Try again shortly.')
     try {
       return Response.json((await jupiterTokens(q)).slice(0, 10))
     } catch {

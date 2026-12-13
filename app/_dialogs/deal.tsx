@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react'
 import { money, number, date, short } from '@/lib/format'
 import { DAY, EXPIRES, PRICE_MAX_AGE } from '@/lib/portfolio'
+import { riskNotes } from '@/lib/discovery'
 import { request, errText } from '@/lib/request'
 import type { Plan } from '@/lib/session'
 import { known, USD, type Token, type Quote, type Holdings, type Prices } from '@/lib/tokens'
@@ -45,7 +46,12 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
 
   // A market price can still be current after the quote expires.
   const price = prices[token.mint]
-  const live = price && now - price.time < PRICE_MAX_AGE
+  const live =
+    price &&
+    now - price.time < PRICE_MAX_AGE &&
+    prices[USD] &&
+    now - prices[USD].time < PRICE_MAX_AGE
+  const risks = riskNotes(token, price)
   const remaining = quote ? EXPIRES - (now - quote.time) : 0
   const fresh = remaining > 0
 
@@ -159,6 +165,7 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
       )}
       {amount > available && <p className="warn">Not enough {currency} in practice.</p>}
       {!live && <p className="warn">Waiting for a current price.</p>}
+      {live && risks.length > 0 && <p className="warn">{risks[0]}</p>}
       {error && (
         <p className="warn" role="alert">
           {error}

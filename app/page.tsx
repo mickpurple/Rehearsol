@@ -16,7 +16,7 @@ const screens = { Home, Explore, Plans, Compare }
 export default function Page() {
   const nav = useNavigation()
   const selected = nav.modal && 'token' in nav.modal ? nav.modal.token : nav.detail
-  const portfolio = usePortfolio(selected, nav.discovery.results, nav.retry, nav.notify)
+  const portfolio = usePortfolio(selected, nav.discovery, nav.retry, nav.notify)
 
   // Wait for the saved session before showing any balances.
   if (!portfolio.ready)
