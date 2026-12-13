@@ -1,0 +1,850 @@
+/* Base styles and keyboard focus. */
+* {
+  box-sizing: border-box;
+}
+:root {
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+  color: #120f1c;
+  background: #f3f2f7;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at top left, #e9defb, transparent 60%),
+    radial-gradient(ellipse at bottom right, #d8f8ee, transparent 60%);
+  min-height: 100svh;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  outline-offset: 3px;
+}
+button {
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: -0.3px;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+button:focus-visible {
+  outline: 2px solid #5930a7;
+}
+
+/* The active mode sets the accent colors for the whole screen. */
+main {
+  --accent: #7324dd;
+  --faint: #eee6ff;
+  --g: clamp(16px, 5vw, 23px);
+  --ink: #1d1826;
+  position: relative;
+  width: min(100%, 460px);
+  margin: auto;
+  isolation: isolate;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  overflow: clip;
+  letter-spacing: -0.35px;
+}
+main.real {
+  --accent: #008653;
+  --faint: #d8fbef;
+}
+main.dual {
+  --accent: #762ad7;
+}
+.loading {
+  align-items: center;
+  justify-content: center;
+}
+
+/* Shared header and balance backdrop. */
+.hero {
+  position: relative;
+  isolation: isolate;
+  padding: 18px var(--g) 12px;
+}
+.hero:before,
+.hero:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -54px;
+  background:
+    linear-gradient(transparent 69%, #e6dcff 98%),
+    #e6dcff url(/glass.png) top center / 100% max(100%, min(83vw, 382px)) no-repeat;
+  z-index: -1;
+}
+.hero:after {
+  display: none;
+}
+.real .hero:before,
+.dual .hero:after {
+  filter: hue-rotate(-99deg) saturate(1.15) brightness(1.06);
+}
+.dual .hero:after {
+  display: block;
+  mask-image: linear-gradient(108deg, transparent 23%, black 96%);
+}
+
+/* Common alignment for rows and controls. */
+header,
+.brand,
+.modes,
+.eyeline,
+.actions,
+.intro,
+.heading,
+.row,
+.caption,
+.pair,
+.summary,
+.search,
+.safety,
+.chips,
+.totals,
+nav,
+.change {
+  display: flex;
+  align-items: center;
+}
+header,
+.heading,
+.caption,
+.summary,
+.row {
+  justify-content: space-between;
+}
+header {
+  min-height: 40px;
+}
+.brand {
+  gap: 8px;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -1px;
+}
+.brand svg {
+  color: #7b26e6;
+}
+.round {
+  border-radius: 100%;
+  width: 42px;
+  height: 42px;
+  background: #ffffffa3;
+}
+.round svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.85;
+}
+.modes {
+  margin: 17px 0 17px;
+  padding: 3px;
+  background: #ffffff94;
+  backdrop-filter: blur(14px);
+  width: fit-content;
+  border-radius: 48px;
+  border: 1px solid #ffffff9e;
+}
+.modes button {
+  font-weight: 550;
+  font-size: 15px;
+  min-height: 35px;
+  padding: 0 16px;
+  border-radius: 30px;
+}
+.modes button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+}
+.modes svg {
+  width: 20px;
+  stroke-width: 1.8;
+}
+.eyeline {
+  font-weight: 600;
+  gap: 9px;
+}
+.eyeline button {
+  padding: 5px;
+}
+.eyeline svg {
+  width: 19px;
+  height: 19px;
+}
+.balance,
+h1 {
+  font-weight: 750;
+  font-size: clamp(36px, 11.6vw, 51px);
+  letter-spacing: -2.2px;
+  line-height: 1.15;
+  margin: 3px 0 7px;
+  overflow-wrap: anywhere;
+}
+.balance span {
+  font-size: 0.69em;
+  vertical-align: 9%;
+  letter-spacing: -1.5px;
+}
+.balance.small,
+h1 {
+  font-size: 35px;
+}
+.intro {
+  gap: 10px;
+  color: #514e5e;
+  font-size: 14px;
+  font-weight: 540;
+  min-height: 29px;
+}
+.change {
+  gap: 4px;
+  border-radius: 25px;
+  background: #ffffff80;
+  backdrop-filter: blur(7px);
+  padding: 4px 9px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.change svg,
+.link svg,
+.sync svg,
+.chips svg,
+.marketChart svg:not(.chart) {
+  height: 16px;
+  width: 16px;
+}
+.up {
+  color: #00683e;
+}
+.down,
+.warn {
+  color: #b33349;
+}
+
+/* Market and portfolio charts share the same height. */
+.chart,
+.nochart {
+  height: 88px;
+  width: 100%;
+  display: block;
+}
+.nochart {
+  align-content: center;
+  text-align: center;
+  font-size: 13px;
+  color: #645a73;
+}
+.chartLabel {
+  font-size: 12px;
+  font-weight: 690;
+  margin: 8px 0 0;
+}
+.marketChart {
+  display: block;
+  text-align: left;
+  margin-top: 7px;
+  width: 100%;
+  position: relative;
+}
+.marketChart span {
+  font-size: 12px;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #52378a;
+}
+
+/* Leave room for the floating navigation bar. */
+.body {
+  background: white;
+  border-radius: 25px 25px 0 0;
+  position: relative;
+  padding: 20px var(--g) calc(114px + env(safe-area-inset-bottom));
+  flex: 1;
+  min-height: 400px;
+}
+.actions {
+  gap: 10px;
+}
+.primary,
+.secondary {
+  font-size: 15.5px;
+  font-weight: 680;
+  min-height: 48px;
+  padding: 10px 13px;
+  border-radius: 50px;
+  letter-spacing: -0.4px;
+}
+.primary {
+  color: white;
+  background: linear-gradient(115deg, #14121d, #30283c);
+}
+.secondary {
+  background: var(--faint);
+}
+.actions .primary {
+  flex: 1.25;
+}
+.actions .secondary {
+  flex: 1;
+}
+.primary svg,
+.secondary svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+.compareLink {
+  width: 100%;
+  min-height: 69px;
+  justify-content: flex-start;
+  gap: 13px;
+  font-weight: 730;
+  font-size: 16.5px;
+  border-bottom: 1px solid #e7e5ed;
+}
+.compareLink > svg:last-child {
+  margin-left: auto;
+  border-radius: 50%;
+  padding: 3px;
+  background: #f6f5fa;
+  width: 24px;
+  height: 24px;
+}
+.compareLink + h2 {
+  margin-top: 17px;
+}
+.rings,
+.two {
+  width: 51px;
+  height: 34px;
+  display: inline-block;
+  position: relative;
+}
+.rings i {
+  width: 33px;
+  height: 33px;
+  position: absolute;
+  left: 0;
+  border-radius: 50%;
+  background: conic-gradient(#e5dcfd, #9354fc, #dac4ff, #7150c8, #dec0ff, #8a4dff, #e5dcfd);
+  mask: radial-gradient(transparent 40%, #000 46%);
+}
+.rings i + i {
+  left: 18px;
+  filter: hue-rotate(-105deg);
+  opacity: 0.82;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-weight: 750;
+  letter-spacing: -0.9px;
+  font-size: 23px;
+}
+h3 {
+  font-size: 17px;
+  letter-spacing: -0.6px;
+}
+.title {
+  margin: 21px 0 12px;
+  font-size: 29px;
+  line-height: 1.25;
+}
+.heading {
+  margin: 14px 0 5px;
+}
+
+/* Token lists and holdings. */
+.row {
+  gap: 14px;
+  min-height: 65px;
+  border-bottom: 1px solid #edecf2;
+  width: 100%;
+  text-align: left;
+  font-weight: 650;
+  padding: 9px 0;
+}
+.row strong,
+.pair strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 715;
+}
+.row span:not(.coin),
+.pair strong {
+  min-width: 0;
+}
+.row .right,
+.row > b,
+.pair > b,
+.pair .tag {
+  margin-left: auto;
+  text-align: right;
+  flex-shrink: 0;
+}
+.row b {
+  font-size: 17px;
+  letter-spacing: -0.65px;
+}
+small {
+  display: block;
+  font-weight: 520;
+  color: #6c687c;
+  font-size: 12.5px;
+  letter-spacing: -0.13px;
+}
+.row small {
+  font-weight: 610;
+}
+
+/* Token icons and fallback backgrounds. */
+.coin {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: #7650d2;
+  font-size: 20px;
+  font-weight: 760;
+  overflow: hidden;
+}
+.coin img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.coin0 {
+  background: #090616;
+}
+.coin1 {
+  background:
+    radial-gradient(
+      ellipse at 33% 130%,
+      transparent 30%,
+      #18c0ba 31% 39%,
+      transparent 40% 46%,
+      #ffc73c 47% 55%,
+      transparent 56% 63%,
+      #ffda62 64% 70%,
+      transparent 71% 78%,
+      #fdd972 79% 83%,
+      transparent 84%
+    ),
+    linear-gradient(135deg, #47f0ce, #026594 90%);
+  transform: rotate(18deg);
+}
+.coin2 {
+  background: #ff9c28;
+}
+.coin3 {
+  background: #06b67f;
+  font-style: italic;
+}
+.coin4 {
+  background: #241344;
+  color: #c7a1ff;
+}
+.coin5 {
+  background: #287ad6;
+  font-size: 24px;
+  border: 3px solid #287ad6;
+  box-shadow: inset 0 0 0 2px white;
+}
+.credit,
+.sync {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #69657b;
+}
+.credit a {
+  color: inherit;
+  text-decoration: none;
+}
+.sync {
+  font-weight: 650;
+  gap: 5px;
+  margin-top: 8px;
+  min-height: 24px;
+}
+
+/* Keep the tab bar above scrolling content. */
+nav {
+  isolation: isolate;
+  position: fixed;
+  z-index: 5;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(430px, 94%);
+  padding: 5px 7px;
+  gap: 3px;
+  border-radius: 56px;
+  background: #fcfbffed;
+  backdrop-filter: blur(20px);
+  border: 1px solid #e5e2ef;
+  box-shadow:
+    0 8px 24px #29266020,
+    0 0 0 7px #ffffff97;
+}
+nav:before {
+  content: '';
+  position: absolute;
+  inset: -13px -25px -35px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(#fff0, white 22%, white);
+  border-radius: 16px;
+}
+nav:after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50px;
+  background: linear-gradient(175deg, #fff, #f8f7fc);
+  border: 1px solid #e5e2ef;
+  box-shadow: 0 7px 19px #291c551a;
+  z-index: -1;
+}
+nav button {
+  border-radius: 31px;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-height: 54px;
+  font-size: 12px;
+  font-weight: 580;
+}
+nav button svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+nav button[aria-current] {
+  background: var(--faint);
+  color: var(--accent);
+  font-weight: 800;
+}
+nav button:first-child[aria-current] svg {
+  fill: var(--accent);
+}
+.two {
+  width: 26px;
+  height: 22px;
+}
+.two:before,
+.two:after {
+  content: '';
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  top: 2px;
+  left: 0;
+}
+.two:after {
+  left: 9px;
+}
+
+/* Shared text buttons and form controls. */
+.link,
+.subtle {
+  color: var(--accent);
+  font-weight: 720;
+  gap: 4px;
+  font-size: 13px;
+  min-height: 32px;
+}
+.hero .link {
+  border-bottom: 1px solid currentColor;
+  min-height: 22px;
+}
+.wide {
+  width: 100%;
+  margin-top: 12px;
+}
+.subtle.wide {
+  font-size: 15px;
+}
+.empty {
+  text-align: center;
+  margin: 26px auto 12px;
+  max-width: 334px;
+}
+.empty > svg,
+.empty > .rings {
+  margin-bottom: 15px;
+  color: var(--accent);
+  height: 32px;
+  min-width: 34px;
+}
+p,
+.tiny {
+  font-size: 15px;
+  color: #595566;
+  line-height: 1.55;
+  margin: 8px 0 16px;
+  font-weight: 510;
+}
+.note,
+.safety,
+.tiny,
+.warn {
+  font-size: 13px;
+  margin: 11px 0;
+}
+.warn {
+  font-weight: 650;
+}
+.safety {
+  gap: 6px;
+  color: #514a65;
+}
+.pair {
+  gap: 11px;
+  margin: 14px 0;
+  font-size: 18px;
+}
+.tag,
+.chips button {
+  border-radius: 32px;
+  background: #f3f2f8;
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.tag,
+.chips button[aria-pressed='true'] {
+  background: #eee5ff;
+  color: #6822bf;
+}
+.chips {
+  gap: 6px;
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.chips button {
+  min-height: 36px;
+  flex: auto;
+}
+.summary {
+  gap: 10px;
+  border-bottom: 1px solid #efedf5;
+  min-height: 52px;
+  font-size: 14px;
+  padding: 8px 0;
+}
+.summary b {
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.caption {
+  margin: 17px 0 5px;
+  color: #696579;
+  font-size: 12px;
+  font-weight: 670;
+}
+input {
+  min-width: 0;
+  width: 100%;
+  background: none;
+  font-size: 16px;
+  outline: none;
+}
+.search,
+.field > input,
+.field span {
+  background: #f6f5fa;
+  border: 1px solid #eeecf4;
+  border-radius: 18px;
+  padding: 12px;
+  gap: 7px;
+  margin: 10px 0;
+  min-height: 48px;
+}
+.search:focus-within,
+.field:focus-within span,
+.field > input:focus {
+  border-color: var(--accent);
+}
+.field {
+  display: block;
+  font-size: 14px;
+  font-weight: 660;
+  margin-top: 16px;
+}
+.field span {
+  display: flex;
+  align-items: center;
+  padding: 14px;
+}
+.field span input {
+  font-size: 29px;
+  font-weight: 720;
+  letter-spacing: -1px;
+}
+
+/* Recurring plans and comparison totals. */
+article {
+  border-bottom: 1px solid #e3e0ec;
+  padding: 8px 0;
+}
+.totals {
+  margin: 6px 0 18px;
+  border-bottom: 1px solid #e8e7ef;
+  padding-bottom: 20px;
+}
+.totals button {
+  flex: 1;
+  display: block;
+  text-align: left;
+  font-weight: 720;
+  color: #7523cf;
+  min-width: 0;
+}
+.totals button + button {
+  color: #006948;
+  padding-left: 18px;
+  border-left: 1px solid #e4e2ed;
+}
+.totals b {
+  display: block;
+  font-size: clamp(18px, 6vw, 25px);
+  color: #171226;
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+
+/* Bottom sheets open as centered dialogs on wider screens. */
+dialog {
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 460px);
+  max-width: 100%;
+  padding: 0;
+  margin: 0 auto;
+  max-height: 91dvh;
+  color: inherit;
+  overscroll-behavior: contain;
+  --accent: #7324dd;
+  --faint: #eee6ff;
+}
+dialog::backdrop {
+  background: #17102b55;
+  backdrop-filter: blur(5px);
+}
+dialog section {
+  padding: 22px var(--g) calc(29px + env(safe-area-inset-bottom));
+}
+dialog header {
+  margin-bottom: 14px;
+}
+dialog .round {
+  background: #f4f3f7;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.toast {
+  position: fixed;
+  bottom: 102px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  z-index: 10;
+  background: #201931;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 18px;
+  border-radius: 20px;
+}
+
+/* Adjust spacing for desktop and narrow phones. */
+@media (min-width: 540px) {
+  body {
+    padding: 18px 0 24px;
+  }
+  main {
+    min-height: calc(100svh - 42px);
+    border-radius: 32px;
+    box-shadow: 0 20px 70px #271a4e1f;
+  }
+  nav {
+    bottom: 28px;
+  }
+  dialog {
+    margin: auto;
+    inset: 0;
+    border-radius: 28px;
+  }
+}
+@media (max-width: 370px) {
+  .actions button {
+    font-size: 13px;
+    gap: 5px;
+    padding: 10px 7px;
+  }
+  .row {
+    gap: 9px;
+  }
+  .row strong {
+    font-size: 14px;
+  }
+  .row b {
+    font-size: 15px;
+  }
+  .modes button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .change {
+    font-size: 13px;
+  }
+}
+@media (max-width: 375px) {
+  .intro {
+    font-size: 12px;
+    gap: 7px;
+  }
+  .link {
+    font-size: 12px;
+  }
+}
