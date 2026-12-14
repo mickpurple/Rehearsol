@@ -1,16 +1,21 @@
 # Project progress
 
-Updated 2026-12-13 · `main` · UI baseline `634530b`
+Updated 2026-12-14 · `main` · UI baseline `634530b`
 
 ## Implemented
 
-- Home, Explore, Plans and Compare support live token discovery, virtual buys and sells, recurring practice buys, public wallet tracking and independent wallet mirroring.
-- Home shows [practice P&L](../app/_components/performance.tsx), allocation and token breakdowns. Compare shows percentage changes, the result versus holding and the largest non-USDC token contribution.
+- Navigation now has Home, Explore and [Compare](../app/_screens/compare.tsx). Plans and automatic buys are removed. Existing sessions keep completed trades and drop saved schedules on load.
+- [Multiple portfolios](../lib/portfolios.ts) support v1 migration, creation, renaming, reset, deletion and independent wallet copies. Home uses a custom switcher. Explore keeps the last practice destination. Trade and comparison selectors appear with a second portfolio.
+- [Cross-tab saves](../lib/book-store.ts) migrate v1 and v2 local storage, serialize changes and keep selections independent. Stale reset and delete confirmations cannot erase newer trades.
+- [Portfolio comparisons](../app/_screens/peer-comparison.tsx) show returns over shared timestamps, allocation and mentor observations about token weights or peak-to-trough declines.
+- Home shows [practice P&L](../app/_components/performance.tsx), allocation and the latest trade. Portfolio compares practice with holding, including a chart, starting quantities and per-token impact. Wallet compares against a watch-only copy.
+- [Individual trade tracking](../app/_dialogs/trade-details.tsx) is available from confirmation, history and token pages. The Trades view includes closed positions and paginates the latest 150 fills.
+- [Practice mentor](../lib/insights.ts) adds optional intent and notes, pre-trade warnings, entry snapshots, 1h/24h/7d comparisons and contextual reflections. On-demand explanations support OpenAI and Groq with a local fallback.
 - Explore includes new pools, sorting, recent tokens and a persistent watchlist shared with the picker. Token details and trade review flag market risks.
 - [Portfolio charts](../lib/timeline.ts) use elapsed time and mark gaps longer than five minutes. The in-app Back button restores the previous list position after viewing a token.
 - [Wallet checks](../tests/wallet.test.mjs) cover copied mint priority, incomplete data, recovery and confirmed removals. Failed refreshes block copying stale balances.
 - The frontend split is in the foundation commit. [app/page.tsx](../app/page.tsx) coordinates the extracted screens, dialogs, components and hooks. The [architecture guide](architecture.md) maps them.
-- [README](../README.md) includes local setup, a demo walkthrough, provider attribution and three screenshots. It reports no production deployment.
+- [README](../README.md) includes local setup, a demo walkthrough, provider attribution and screenshots. It reports no production deployment.
 
 ## In progress
 
@@ -18,12 +23,10 @@ No active implementation owner is recorded. Add the task, owner, branch or workt
 
 ## Suggested next steps
 
-1. **Expand live wallet testing.** The owner confirmed basic mirroring. Check more than 12 non-core mints and verify copied holdings across refreshes. Holdings outside the selection still count as omitted.
-2. **Check first-time use.** Can a newcomer find Watch only in the balance menu and tell what copying a wallet replaces?
-3. **Before public use**, address retries that can outlast the browser's 18-second timeout and add quotas for paid endpoints. See [provider helpers](../lib/providers.ts) and [request handling](../lib/request.ts).
-4. **Harden local sessions.** Validate restored data and coordinate plan execution across tabs. Use one active tab until competing writes are handled.
-
-Real recurring purchases remain undecided. Solana recurring delegation is a preference from planning, with feasibility and execution design still open.
+1. **Evaluate mentor quality** across more intent categories. Check question tone and fallback frequency. Verify Groq live when a key is available.
+2. **Expand live wallet testing.** The owner confirmed basic mirroring. Check more than 12 non-core mints across refreshes with several wallet copies.
+3. **Check first-time use.** Verify that newcomers can find optional intent and that returning users discover the portfolio benchmark selector.
+4. **Before public use**, add shared quotas for paid endpoints and resolve provider retries that outlast the browser timeout. Extend validation of nested saved data.
 
 ## Hackathon handoff
 
@@ -31,6 +34,10 @@ The original brief targets 15 December 2026 at 9 PM IST. Verify the live app, pu
 
 ## Verification
 
-On 2026-12-13, type checks, 37 tests and the production build passed. Chrome checks at 320, 390, 430 and 1180 px used simulated prices and wallet transfers to verify P&L, comparison, discovery, watchlist persistence, risk notes and hidden balances.
+On 2026-12-14, type checks, 68 unit tests, formatting and the production build passed. [Two-tab Chrome checks](../tests/tabs.browser.cjs) covered concurrent buys, conflicting spends, reloads and stale resets. With sync notifications blocked, four tabs retained all 20 simulated fills after reload. Additional checks covered simultaneous migration, independent edits, stale deletion, delayed wallet reads and quota failures.
 
-Live checks covered a virtual SOL buy and partial sale, P&L, new Solana pools and saving a token across reloads. Wallet transfers were simulated.
+One live GPT-6 Luna response to a synthetic trade scenario passed validation. Groq was tested with mocks. The server fallback was verified with no key.
+
+Chrome checks at 320, 390, 430 and 1180 px used simulated data. Coverage includes migration, creation, switching, wallet copies, trading, comparison, privacy, quote invalidation, rename, reset and deletion back to one portfolio. Earlier checks covered intent, warnings, offline responses and 24h observations.
+
+Previous live checks covered SOL quotes, virtual buys and partial sales, P&L, comparison, new pools and watchlists. Wallet transfers were simulated.

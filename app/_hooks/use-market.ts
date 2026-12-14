@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
-import { PRICE_MAX_AGE } from '@/lib/portfolio'
+import { useEffect, useMemo, useState } from 'react'
+import { currentPrices } from '@/lib/portfolio'
 import { request } from '@/lib/request'
 import { USD, type Prices } from '@/lib/tokens'
 
 export function useMarket(ready: boolean, mints: string, retry: number) {
   const [now, setNow] = useState(Date.now)
-  const [prices, setPrices] = useState<Prices>({})
+  const [marks, setPrices] = useState<Prices>({})
   const [offline, setOffline] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -41,7 +41,8 @@ export function useMarket(ready: boolean, mints: string, retry: number) {
     }
   }, [ready, mints, retry])
 
-  const live = !!prices[USD] && now - prices[USD].time < PRICE_MAX_AGE && !offline
+  const prices = useMemo(() => currentPrices(marks, now), [marks, now])
+  const live = !!prices[USD] && !offline
   return { now, prices, offline, refreshing, live }
 }
 

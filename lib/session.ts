@@ -1,16 +1,19 @@
+import { cleanIntent, entrySnapshot, type Intent } from './journal.ts'
+import { USD } from './tokens.ts'
+import type { Trade } from './trades.ts'
 import type { Token, Holdings, Quote, Prices } from './tokens.ts'
 import { openLedger, recordFill, type Ledger } from './analysis.ts'
-import { DAY, applyQuote, nextDue, type Tick } from './portfolio.ts'
+import { applyQuote, currentPrices, type Tick } from './portfolio.ts'
 
 export type Wallet = {
   holdings: Holdings
   address: string
   omitted: number
   metadataFailed?: boolean
+  unverified?: string[]
   tokens: Token[]
   time: number
 }
-export type Plan = { mint: string; amount: number; days: number; due: number; paused: boolean }
 export type Session = {
   ledger?: Ledger
   watchlist?: Token[]
@@ -24,8 +27,8 @@ export type Session = {
   start: number
   since: number
   ticks: Tick[]
-  trades: Quote[]
-  plans: Plan[]
+  trades: Trade[]
+  fillCount?: number
 }
 
 // Convert the budget once the first live USDC price arrives.
@@ -41,7 +44,6 @@ export function fresh(amount = 1000, previous?: Session): Session {
     since: Date.now(),
     ticks: [],
     trades: [],
-    plans: [],
   }
 }
 
@@ -49,27 +51,52 @@ function addToken(tokens: Token[], token: Token) {
   return tokens.some((item) => item.mint === token.mint) ? tokens : [...tokens, token]
 }
 
-// Check the same plan is still active after waiting for its quote.
+// Retire schedules on load without losing completed fills or the practice ledger.
+export function restoreSession(raw: string): Session {
+  const saved: Session & { plans?: unknown } = JSON.parse(raw)
+  delete saved.plans
+  return saved
+}
+
 export function settle(
   session: Session,
   token: Token,
   quote: Quote,
-  usdcRate: number,
-  plan?: Plan,
+  prices: Prices,
   now = Date.now(),
+  intent?: Intent,
 ): Session {
-  if (plan && (!session.plans.includes(plan) || plan.paused || plan.due > now))
-    throw Error('Plan changed. Please review it again.')
   const holdings = applyQuote(session.holdings, quote, now)
+  const marks = currentPrices(prices, now)
+  if (!marks[USD]) throw Error('Refresh the USDC price first.')
+  if (!marks[token.mint]) throw Error('Refresh the token price first.')
+  const ledger =
+    session.ledger && recordFill(session.ledger, session.holdings, holdings, quote, marks[USD].usd)
+  // Realized profit on this sale is separate from its later comparison with holding.
+  const realized =
+    quote.input !== USD && ledger && session.ledger
+      ? ledger.positions[token.mint].realized - session.ledger.positions[token.mint].realized
+      : undefined
+  const trade: Trade = {
+    ...quote,
+    filledAt: now,
+    intent: cleanIntent(intent),
+    entry: entrySnapshot(quote, session.holdings, holdings, marks, realized),
+  }
   return {
     ...session,
     holdings,
-    ledger:
-      session.ledger && recordFill(session.ledger, session.holdings, holdings, quote, usdcRate),
+    ledger,
     tokens: addToken(session.tokens, token),
-    trades: [quote, ...session.trades].slice(0, 150),
-    plans: session.plans.map((p) => (p === plan ? { ...p, due: nextDue(p.due, p.days, now) } : p)),
+    // Keep a monotonic count even when the visible journal reaches its limit.
+    fillCount: (session.fillCount ?? session.trades.length) + 1,
+    trades: [trade, ...session.trades].slice(0, 150),
   }
+}
+
+// Transactions decode a fresh wallet object. Identify the snapshot by address and read time.
+export function sameWallet(a?: Wallet, b?: Wallet) {
+  return a?.address === b?.address && a?.time === b?.time
 }
 
 // Refreshing the same address keeps the comparison intact.
@@ -94,27 +121,5 @@ export function mirrorWallet(
     mirror: wallet.address,
     tokens: wallet.tokens,
     holdings: { ...wallet.holdings },
-  }
-}
-
-export function addPlan(session: Session, token: Token, plan: Plan): Session {
-  if (session.plans.some((item) => item.mint === plan.mint))
-    throw Error('A plan for this token already exists.')
-  return { ...session, tokens: addToken(session.tokens, token), plans: [...session.plans, plan] }
-}
-
-// Resuming starts a new interval, even when the old one is overdue.
-export function togglePlan(session: Session, target: Plan, now = Date.now()): Session {
-  return {
-    ...session,
-    plans: session.plans.map((plan) =>
-      plan !== target
-        ? plan
-        : {
-            ...plan,
-            paused: !plan.paused,
-            due: plan.paused ? now + plan.days * DAY : plan.due,
-          },
-    ),
   }
 }

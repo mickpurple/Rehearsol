@@ -50,12 +50,15 @@ test('missing metadata pauses Compare even with a live price, then recovers', ()
   assert.equal(view.incomplete, true)
   assert.equal(view.walletReady, false)
   assert.equal(view.comparisonReady, false)
-  assert.equal(observe(partial, prices, 70_000), partial)
+  const gap = observe(partial, prices, 70_000).ticks.at(-1)
+  assert.equal(gap.wallet, undefined)
+  assert.equal(gap.held, 110)
   const recovered = watchWallet(partial, wallet)
   assert.equal(portfolioValues(recovered, prices).comparisonReady, true)
   assert.deepEqual(observe(recovered, prices, 80_000).ticks.at(-1), {
     time: 80_000,
     practice: 110,
+    held: 110,
     wallet: 110,
   })
 })
@@ -64,7 +67,7 @@ test('a confirmed removal is a real difference and leaves practice unchanged', (
   const sold = watchWallet(mirrored, { ...wallet, holdings: { [SOL]: 1 }, tokens: [] })
   assert.equal(portfolioValues(sold, prices).comparisonReady, true)
   assert.deepEqual(observe(sold, prices, 100).ticks, [
-    { time: 100, practice: 110, wallet: 100 },
+    { time: 100, practice: 110, held: 110, wallet: 100 },
   ])
 })
 
@@ -86,7 +89,9 @@ test('stale or pending wallet reads block copies and paired history only', () =>
     const view = portfolioValues(mirrored, prices, status)
     assert.equal(view.walletReady, false)
     assert.equal(view.comparisonReady, false)
-    assert.equal(observe(mirrored, prices, 100, status), mirrored)
+    assert.deepEqual(observe(mirrored, prices, 100, status).ticks, [
+      { time: 100, practice: 110, held: 110, wallet: undefined },
+    ])
     const unlinked = { ...mirrored, mirror: undefined, copied: undefined }
     assert.equal(observe(unlinked, prices, 100, status).ticks.length, 1)
   }

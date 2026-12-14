@@ -1,17 +1,35 @@
+import { dueCheckpoint, markCheckpoints } from './journal.ts'
 import { sample, startingUnits, valueOf } from './portfolio.ts'
-import { openLedger } from './analysis.ts'
+import { analyze, openLedger } from './analysis.ts'
+import { tradeMint, type Trade } from './trades.ts'
 import type { Session, Wallet } from './session.ts'
 import { known, USD, type Holdings, type Prices, type Token } from './tokens.ts'
 
 // The market route already includes core tokens. Prioritize holdings over search results.
-export function marketMints(session: Session, selected: Token | undefined, results: Token[]) {
+export function marketMints(
+  session: Session,
+  selected: Token | undefined,
+  results: Token[],
+  trades: Trade[] = [],
+  now = Date.now(),
+  peers: Session[] = [],
+) {
   const mints = new Set([
-    ...Object.keys(session.holdings),
-    ...session.plans.map((plan) => plan.mint),
-    ...Object.keys(session.wallet?.holdings ?? {}),
     ...(selected ? [selected.mint] : []),
+    ...Object.keys(session.holdings),
+    ...Object.keys(session.wallet?.holdings ?? {}),
+    ...peers.flatMap((p) => Object.keys(p.holdings)),
     ...Object.keys(session.ledger?.positions ?? {}).filter(
       (mint) => session.ledger?.positions[mint].openingUnits,
+    ),
+    ...trades.map(tradeMint),
+    ...[session, ...peers].flatMap((p) =>
+      p.trades.filter((trade) => dueCheckpoint(trade, now)).map(tradeMint),
+    ),
+    ...peers.flatMap((p) =>
+      Object.keys(p.ledger?.positions ?? {}).filter(
+        (mint) => p.ledger?.positions[mint].openingUnits,
+      ),
     ),
     ...results.map((token) => token.mint),
   ])
@@ -48,7 +66,11 @@ export function portfolioValues(session: Session, prices: Prices, status: Wallet
   const incomplete =
     !!wallet &&
     (!!wallet.metadataFailed ||
-      !!session.copied?.some((mint) => session.wallet?.holdings[mint] && !wallet.holdings[mint]))
+      !!session.copied?.some(
+        (mint) =>
+          wallet.unverified?.includes(mint) ||
+          (session.wallet?.holdings[mint] && !wallet.holdings[mint]),
+      ))
   const walletReady = !!wallet && !incomplete && !actual.missing && status === 'ready'
   const comparisonReady = linked && walletReady && !practice.missing
   return { wallet, practice, actual, linked, incomplete, walletReady, comparisonReady }
@@ -59,7 +81,6 @@ export function hasActivity(session: Session) {
   return (
     session.trades.length > 0 ||
     !!session.mirror ||
-    session.plans.length > 0 ||
     Object.keys(session.holdings).some((mint) => mint !== USD)
   )
 }
@@ -70,6 +91,7 @@ export function observe(
   prices: Prices,
   now = Date.now(),
   status: WalletStatus = 'ready',
+  paired = false,
 ): Session {
   if (session.pendingUSD) {
     const units = startingUnits(session.pendingUSD, prices[USD].usd)
@@ -78,17 +100,27 @@ export function observe(
     return { ...session, pendingUSD: undefined, holdings, ledger }
   }
 
+  // A closed token can reach a checkpoint even if another position is unpriced.
+  const trades = markCheckpoints(session.trades, prices, now)
+  if (trades !== session.trades) session = { ...session, trades }
+
   // A partial price feed would create a false dip in the chart.
-  const { practice, actual, linked, comparisonReady } = portfolioValues(session, prices, status)
+  const { practice, actual, comparisonReady } = portfolioValues(session, prices, status)
   // Old sessions lack historical entry prices. Start a dated breakdown at the first full mark.
   if (!session.ledger && !practice.missing && practice.total > 0)
     session = { ...session, ledger: openLedger(session.holdings, prices, now, 'snapshot') }
-  if (practice.missing || (linked && !comparisonReady)) return session
-  const ticks = sample(session.ticks, {
-    time: now,
-    practice: practice.total,
-    wallet: linked ? actual.total : undefined,
-  })
+  // Record each benchmark only when it is complete. A wallet outage cannot block practice.
+  if (practice.missing) return session
+  const ticks = sample(
+    session.ticks,
+    {
+      time: now,
+      practice: practice.total,
+      held: analyze(session, prices)?.held,
+      wallet: comparisonReady ? actual.total : undefined,
+    },
+    paired,
+  )
   return ticks === session.ticks ? session : { ...session, ticks }
 }
 

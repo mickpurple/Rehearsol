@@ -1,0 +1,61 @@
+import { currentPrices, valueOf } from './portfolio.ts'
+import type { Practice } from './portfolios.ts'
+import type { Prices } from './tokens.ts'
+
+// A drawdown measures a decline from an earlier observed high on the same timeline.
+function largestDrop(returns: number[]) {
+  let peak = 1
+  let drop = 0
+  for (const change of returns) {
+    const value = 1 + change
+    peak = Math.max(value, peak)
+    drop = Math.max(drop, (peak - value) / peak)
+  }
+  return drop
+}
+
+// Each side starts at its own value at the first shared observation. Never infer a past price.
+export function comparePractices(a: Practice, b: Practice, prices: Prices, now: number) {
+  if (a.id === b.id || a.pendingUSD || b.pendingUSD) return
+  const marks = currentPrices(prices, now)
+  const left = valueOf(a.holdings, marks)
+  const right = valueOf(b.holdings, marks)
+  if (left.missing || right.missing || !left.total || !right.total) return
+
+  const other = new Map(b.ticks.map((tick) => [tick.time, tick.practice]))
+  const paired = a.ticks.flatMap(({ time, practice }) => {
+    const peer = other.get(time)
+    return peer !== undefined && peer > 0 && practice > 0 ? [{ time, practice, peer }] : []
+  })
+  const first = paired[0]
+  const last = paired.at(-1)
+  // Avoid mixing a post-trade balance with a pre-trade chart.
+  if (!first || last?.practice !== left.total || last.peer !== right.total) return
+  const points = paired.map(({ time, practice, peer }) => ({
+    time,
+    left: (practice - first.practice) / first.practice,
+    right: (peer - first.peer) / first.peer,
+  }))
+  const result = points.at(-1)!
+  const allocations = [...new Set([...Object.keys(a.holdings), ...Object.keys(b.holdings)])]
+    .filter((mint) => a.holdings[mint] || b.holdings[mint])
+    .map((mint) => {
+      const firstShare = ((a.holdings[mint] ?? 0) * marks[mint].usd) / left.total
+      const secondShare = ((b.holdings[mint] ?? 0) * marks[mint].usd) / right.total
+      return { mint, left: firstShare, right: secondShare, gap: Math.abs(firstShare - secondShare) }
+    })
+    .sort((a, b) => b.gap - a.gap)
+  return {
+    points,
+    first,
+    result,
+    allocations,
+    delta: result.left - result.right,
+    leftDrop: largestDrop(points.map((p) => p.left)),
+    rightDrop: largestDrop(points.map((p) => p.right)),
+    left: left.total,
+    right: right.total,
+  }
+}
+
+export type PracticeComparison = NonNullable<ReturnType<typeof comparePractices>>

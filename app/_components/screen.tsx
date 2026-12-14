@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import {
   ArrowLeft,
-  CalendarDays,
+  Eye,
+  EyeOff,
   Compass,
   House,
   ChevronDown,
@@ -45,7 +46,7 @@ export function Screen({
             <button
               className="round history"
               aria-label="Practice history"
-              onClick={() => nav.open({ kind: 'history' })}
+              onClick={() => nav.compare('Trades')}
             >
               <History />
             </button>
@@ -63,15 +64,22 @@ export function Screen({
       <section className="body">
         {storageError && (
           <p role="alert" className="warn">
-            Browser storage unavailable. Changes might not persist.
+            {storageError}
           </p>
         )}
-        {(offline || (!live && Object.keys(prices).length > 0)) && (
+        {!nav.modal && portfolio.saveError && (
+          <p role="alert" className="warn">
+            {portfolio.saveError}
+          </p>
+        )}
+        {(offline || (!live && !refreshing)) && (
           <button className="warn" onClick={nav.refresh}>
             Prices unavailable or stale. Tap to retry.
           </button>
         )}
-        {(nav.real || nav.tab === 'Compare') && <WalletWarning portfolio={portfolio} nav={nav} />}
+        {(nav.real || (nav.detail && portfolio.wallet)) && (
+          <WalletWarning portfolio={portfolio} nav={nav} />
+        )}
         {children}
       </section>
       <footer>
@@ -109,25 +117,27 @@ export function WalletWarning({ portfolio, nav }: ScreenProps) {
   )
 }
 
-export function Modes({ nav, hasWallet }: { nav: Navigation; hasWallet: boolean }) {
-  // A native selector keeps the compact mode switch keyboard and touch accessible.
+export function Privacy({ nav }: Pick<ScreenProps, 'nav'>) {
   return (
-    <label className="mode">
-      {nav.real ? 'Watch only' : nav.tab === 'Home' ? 'Practice balance' : 'Practice'}
+    <button
+      className="privacy"
+      aria-label={nav.hidden ? 'Show amounts' : 'Hide amounts'}
+      onClick={nav.toggleHidden}
+    >
+      {nav.hidden ? <EyeOff /> : <Eye />}
+    </button>
+  )
+}
+
+export function Modes({ nav, portfolio }: ScreenProps) {
+  const { current, peers } = portfolio
+  const label =
+    peers.length || current.name !== 'Main portfolio' ? current.name : 'Practice balance'
+  return (
+    <button className="mode" aria-haspopup="dialog" onClick={() => nav.open({ kind: 'switcher' })}>
+      <span>{nav.real ? 'Watch only' : label}</span>
       <ChevronDown />
-      <select
-        aria-label="Portfolio mode"
-        value={nav.real ? 'wallet' : 'practice'}
-        onChange={(event) => {
-          const watch = event.target.value === 'wallet'
-          nav.setReal(watch)
-          if (watch && !hasWallet) nav.open({ kind: 'wallet' })
-        }}
-      >
-        <option value="practice">Practice</option>
-        <option value="wallet">Watch only</option>
-      </select>
-    </label>
+    </button>
   )
 }
 
@@ -150,7 +160,6 @@ export function NoWallet({ onAdd }: { onAdd: () => void }) {
 const icons = {
   Home: House,
   Explore: Compass,
-  Plans: CalendarDays,
   Compare: Rings,
 }
 

@@ -1,8 +1,10 @@
+export const EXTRA_MINT_LIMIT = 12
 export type Token = {
   mint: string
   symbol: string
   name: string
   decimals: number
+  newPoolSeenAt?: number
   image?: string
   id?: string
 }

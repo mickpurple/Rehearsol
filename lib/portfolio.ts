@@ -1,8 +1,16 @@
 import type { Holdings, Prices, Quote } from './tokens'
 
-export const DAY = 86_400_000
 export const EXPIRES = 20_000
 export const PRICE_MAX_AGE = 5 * 60_000
+
+// Drop expired marks before computing totals or saving comparison points.
+export function currentPrices(prices: Prices, now: number): Prices {
+  const entries = Object.entries(prices)
+  const valid = entries.filter(
+    ([, price]) => price.usd > 0 && Number.isFinite(price.usd) && now - price.time < PRICE_MAX_AGE,
+  )
+  return entries.length === valid.length ? prices : Object.fromEntries(valid)
+}
 
 // Count missing prices so the UI can avoid showing a partial total.
 export function valueOf(balances: Holdings, prices: Prices) {
@@ -29,26 +37,22 @@ export function applyQuote(balances: Holdings, q: Quote, now: number): Holdings 
   else next[q.input] = left
   return next
 }
-export type Tick = { time: number; practice: number; wallet?: number }
+export type Tick = { time: number; practice: number; held?: number; wallet?: number }
 
 // Keep the first observation when trimming old points.
-export function sample(ticks: Tick[], point: Tick) {
+export function sample(ticks: Tick[], point: Tick, paired = false) {
   const prev = ticks.at(-1)
   if (
+    !paired &&
     prev &&
     point.time - prev.time < 60000 &&
     prev.practice === point.practice &&
+    prev.held === point.held &&
     prev.wallet === point.wallet
   )
     return ticks
   const next = [...ticks, point]
   return next.length > 720 ? [next[0], ...next.slice(-719)] : next
-}
-
-// Skip missed intervals instead of buying multiple times on return.
-export function nextDue(start: number, interval: number, now: number) {
-  const period = interval * DAY
-  return start + (Math.floor(Math.max(0, now - start) / period) + 1) * period
 }
 
 export function startingUnits(budget: number, usdPrice: number) {

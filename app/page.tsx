@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect } from 'react'
+import { USD } from '@/lib/tokens'
 import { NavigationBar, type ScreenProps } from './_components/screen'
 import { Dialogs } from './_dialogs/dialogs'
 import { useNavigation } from './_hooks/use-navigation'
@@ -7,33 +9,65 @@ import { usePortfolio } from './_hooks/use-portfolio'
 import { Compare } from './_screens/compare'
 import { Explore } from './_screens/explore'
 import { Home } from './_screens/home'
-import { Plans } from './_screens/plans'
 import { TokenDetail } from './_screens/token-detail'
 import { Brand } from './_components/ui'
 
-const screens = { Home, Explore, Plans, Compare }
+const screens = { Home, Explore, Compare }
 
 export default function Page() {
   const nav = useNavigation()
+  const { notice } = nav
   const selected = nav.modal && 'token' in nav.modal ? nav.modal.token : nav.detail
-  const portfolio = usePortfolio(selected, nav.discovery, nav.retry, nav.notify)
+  const portfolio = usePortfolio(
+    selected,
+    nav.discovery,
+    nav.retry,
+    nav.tab === 'Compare' && nav.comparison === 'Trades' ? nav.tradePage : undefined,
+  )
+
+  const { dismissError } = portfolio
+  useEffect(() => dismissError(), [nav.modal, dismissError])
 
   // Wait for the saved session before showing any balances.
   if (!portfolio.ready)
     return (
       <main className="loading">
-        <Brand />
+        {portfolio.storageError ? (
+          <p role="alert" className="warn">
+            {portfolio.storageError}
+          </p>
+        ) : (
+          <Brand />
+        )}
       </main>
     )
 
   return (
-    <main className={nav.tab === 'Compare' ? 'dual' : nav.real ? 'real' : ''}>
+    <main
+      className={
+        nav.tab === 'Compare' && !nav.detail ? 'dual' : nav.real && !nav.detail ? 'real' : ''
+      }
+    >
       <ActiveScreen nav={nav} portfolio={portfolio} />
       <NavigationBar nav={nav} />
       {nav.modal && <Dialogs nav={nav} portfolio={portfolio} modal={nav.modal} />}
-      {nav.notice && (
+      {notice && (
         <div role="status" className="toast">
-          {nav.notice}
+          {typeof notice === 'string' ? (
+            notice
+          ) : (
+            <>
+              Practice {notice.trade.input === USD ? 'buy' : 'sale'} complete
+              <button
+                onClick={() => {
+                  nav.notify('')
+                  nav.open(notice)
+                }}
+              >
+                View trade
+              </button>
+            </>
+          )}
         </div>
       )}
     </main>

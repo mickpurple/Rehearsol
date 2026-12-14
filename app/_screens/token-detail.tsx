@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
-import { CalendarPlus, ChevronRight, Copy, Layers, Star } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Star } from 'lucide-react'
 import { remember, riskNotes, toggleWatch } from '@/lib/discovery'
 import { money, quantity, short, time } from '@/lib/format'
 import { known, USD, type Token } from '@/lib/tokens'
+import { tradeMint } from '@/lib/trades'
+import { TradeList } from '../_components/trade-list'
 import { PositionDetails } from '../_components/performance'
 import { Chart } from '../_components/chart'
 import { Change, TokenIcon } from '../_components/ui'
@@ -12,18 +14,18 @@ import { useChart } from '../_hooks/use-market'
 export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: Token }) {
   const { prices, session, update } = portfolio
   const price = prices[token.mint]
+  const trades = session.trades.filter((trade) => tradeMint(trade) === token.mint)
   const saved = session.watchlist?.some((item) => item.mint === token.mint) ?? false
   const risks = riskNotes(token, price)
   useEffect(() => {
-    update((current) => remember(current, token))
+    void update((current) => remember(current, token), 'background')
   }, [token, update])
   const unitPrice = price ? money(price.usd, true) : '—'
   // A token can still have a balance while its price or metadata is missing.
-  const holdings = nav.real ? session.wallet?.holdings : session.holdings
-  const amount = holdings?.[token.mint]
-  const unknown =
-    nav.real &&
-    (!session.wallet || (!known[token.mint] && amount === undefined && session.wallet.omitted > 0))
+  const amount = session.holdings[token.mint] ?? 0
+  const walletAmount = session.wallet?.holdings[token.mint]
+  const unknown = !known[token.mint] && walletAmount === undefined && !!session.wallet?.omitted
+  const multiple = portfolio.peers.length > 0
   const chart = useChart(token.mint, nav.retry)
 
   async function copyMint() {
@@ -44,8 +46,12 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           className="round watchStar"
           aria-label={saved ? 'Remove from watchlist' : 'Add to watchlist'}
           aria-pressed={saved}
-          onClick={() => {
-            update((current) => toggleWatch(current, token))
+          onClick={async () => {
+            const result = await update((current) => {
+              const alreadySaved = current.watchlist?.some((t) => t.mint === token.mint) ?? false
+              return alreadySaved === saved ? toggleWatch(current, token) : current
+            })
+            if (!result) return
             nav.notify(saved ? 'Removed from watchlist' : 'Added to watchlist')
           }}
         >
@@ -74,8 +80,8 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
 
   return (
     <Screen nav={nav} portfolio={portfolio} hero={hero}>
-      {/* Watch mode has no trade actions. USDC is the funding token. */}
-      {!nav.real && token.mint !== USD && (
+      {/* Only practice holdings can fund a sale, even when opened from the wallet. */}
+      {token.mint !== USD ? (
         <div className="actions">
           <button className="primary" onClick={() => nav.open({ kind: 'buy', token })}>
             Practice buy
@@ -88,37 +94,59 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
             Practice sell
           </button>
         </div>
+      ) : (
+        <p className="note">USDC funds practice purchases</p>
       )}
-      {nav.real && <p className="note">Watch-only wallet · Real trading is off.</p>}
-      <button
-        className="compareLink"
-        onClick={() => (nav.real ? nav.setReal(false) : nav.open({ kind: 'plan', token }))}
-        disabled={!nav.real && token.mint === USD}
-      >
-        {nav.real ? (
-          <>
-            <Layers />
-            Switch to practice
-          </>
-        ) : token.mint === USD ? (
-          'USDC funds practice purchases'
-        ) : (
-          <>
-            <CalendarPlus />
-            Create a practice plan
-          </>
-        )}
-        <ChevronRight />
-      </button>
+      {(multiple || session.wallet) && (
+        <div className="group tokenBalances">
+          <div className="summary">
+            {multiple ? (
+              <button
+                className="link"
+                aria-haspopup="dialog"
+                onClick={() => nav.open({ kind: 'choose' })}
+              >
+                <span>{portfolio.current.name}</span> <ChevronDown />
+              </button>
+            ) : (
+              'Practice'
+            )}
+            <b>
+              {nav.hidden ? '••••' : quantity(amount)} {token.symbol}
+            </b>
+          </div>
+          {session.wallet && (
+            <div className="summary">
+              Watch only
+              <b>
+                {nav.hidden ? '••••' : unknown ? '—' : quantity(walletAmount ?? 0)} {token.symbol}
+              </b>
+            </div>
+          )}
+        </div>
+      )}
       <PositionDetails nav={nav} portfolio={portfolio} mint={token.mint} />
+      {trades.length > 0 && (
+        <>
+          <div className="heading">
+            <h2>Recent trades</h2>
+            <button className="link" onClick={() => nav.compare('Trades')}>
+              All trades <ChevronRight />
+            </button>
+          </div>
+          <TradeList nav={nav} portfolio={portfolio} trades={trades.slice(0, 3)} />
+        </>
+      )}
       <h2>Market details</h2>
       <div className="group">
-        <div className="summary">
-          Your {nav.real ? 'wallet' : 'practice'} holding
-          <b>
-            {nav.hidden ? '••••' : unknown ? '—' : quantity(amount ?? 0)} {token.symbol}
-          </b>
-        </div>
+        {!multiple && !session.wallet && (
+          <div className="summary">
+            Your practice holding
+            <b>
+              {nav.hidden ? '••••' : quantity(amount)} {token.symbol}
+            </b>
+          </div>
+        )}
         <div className="summary">
           24h volume<b>{price?.volume != null ? money(price.volume) : '—'}</b>
         </div>

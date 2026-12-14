@@ -1,19 +1,13 @@
-import {
-  ArrowRight,
-  ArrowRightLeft,
-  ArrowUpRight,
-  Copy,
-  Eye,
-  EyeOff,
-  Pencil,
-  Plus,
-} from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, ArrowUpRight, Copy, Pencil } from 'lucide-react'
+import { portfolioInsight } from '@/lib/insights'
+import { MentorCard } from '../_components/mentor-card'
 import { holdingMints } from '@/lib/dashboard'
 import { money, short, time } from '@/lib/format'
 import { core, USD } from '@/lib/tokens'
 import { Chart } from '../_components/chart'
 import { Balance, Change, Rings, Spark } from '../_components/ui'
-import { Modes, NoWallet, Screen, type ScreenProps } from '../_components/screen'
+import { TradeList } from '../_components/trade-list'
+import { Modes, Privacy, NoWallet, Screen, type ScreenProps } from '../_components/screen'
 import { PriceRow } from '../_components/token-list'
 
 const featured = core.filter((token) => token.mint !== USD).slice(0, 3)
@@ -26,7 +20,7 @@ export function Home({ nav, portfolio }: ScreenProps) {
   const hero = (
     <>
       <div className="modeRow">
-        <Modes nav={nav} hasWallet={!!wallet} />
+        <Modes nav={nav} portfolio={portfolio} />
         {!nav.real && <Privacy nav={nav} />}
       </div>
       {(!nav.real || wallet) && <Overview nav={nav} portfolio={portfolio} />}
@@ -50,16 +44,16 @@ export function Home({ nav, portfolio }: ScreenProps) {
               </button>
               <p className="note watchNote">
                 {wallet.omitted ? wallet.omitted + ' unsupported or unpriced assets omitted. ' : ''}
-                No trades or transfers
+                Your wallet stays read-only.
               </p>
             </>
           ) : (
             <div className="actions">
-              <button className="primary" onClick={() => nav.pick('buy')}>
+              <button className="primary" onClick={nav.pick}>
                 <ArrowRightLeft /> Practice trade
               </button>
-              <button className="secondary" onClick={() => nav.pick('plan')}>
-                <Plus /> New plan
+              <button className="secondary" onClick={() => nav.compare('Portfolio')}>
+                <Rings /> Compare
               </button>
             </div>
           )}
@@ -89,6 +83,13 @@ export function Home({ nav, portfolio }: ScreenProps) {
               />
             ))}
           </div>
+          {!nav.real &&
+            !nav.hidden &&
+            portfolio.live &&
+            portfolio.analysis &&
+            session.trades.length > 0 && (
+              <MentorCard insight={portfolioInsight(portfolio.analysis, tokens, true)} />
+            )}
           {!mints.length && (
             <p className="note">
               {nav.real ? 'No supported tokens in this wallet.' : 'Waiting for the USDC rate…'}
@@ -116,7 +117,7 @@ export function Home({ nav, portfolio }: ScreenProps) {
             </>
           )}
           {nav.real ? (
-            <button className="compareCard" onClick={() => nav.go('Compare')}>
+            <button className="compareCard" onClick={() => nav.compare('Wallet')}>
               <Rings />
               <span>
                 <strong>Compare portfolios</strong>
@@ -126,26 +127,24 @@ export function Home({ nav, portfolio }: ScreenProps) {
               </span>
               <Spark />
             </button>
+          ) : session.trades.length ? (
+            <>
+              <div className="heading">
+                <h2>Latest trade</h2>
+                <button className="link" onClick={() => nav.compare('Trades')}>
+                  All trades <ArrowUpRight />
+                </button>
+              </div>
+              <TradeList nav={nav} portfolio={portfolio} trades={session.trades.slice(0, 1)} />
+            </>
           ) : (
-            <button className="compareLink" onClick={() => nav.go('Compare')}>
+            <button className="compareLink" onClick={() => nav.compare('Wallet')}>
               <Rings /> Compare with wallet <ArrowRight />
             </button>
           )}
         </>
       )}
     </Screen>
-  )
-}
-
-function Privacy({ nav }: Pick<ScreenProps, 'nav'>) {
-  return (
-    <button
-      className="privacy"
-      aria-label={nav.hidden ? 'Show amounts' : 'Hide amounts'}
-      onClick={nav.toggleHidden}
-    >
-      {nav.hidden ? <EyeOff /> : <Eye />}
-    </button>
   )
 }
 
@@ -156,7 +155,7 @@ function Overview({ nav, portfolio }: ScreenProps) {
   const delta = practice.total - session.start
   // Until the portfolio has history, the market rows carry the price charts.
   const history = real ? session.ticks.filter((point) => point.wallet !== undefined) : session.ticks
-  const showHistory = history.length > 1 && (real ? linked : touched)
+  const showHistory = !hidden && history.length > 1 && (real ? linked : touched)
 
   return (
     <>
@@ -179,7 +178,10 @@ function Overview({ nav, portfolio }: ScreenProps) {
             {!hidden && session.pendingUSD ? 'Getting USDC rate…' : 'Virtual funds'}
           </span>
           <span>•</span>
-          <button className="link" onClick={() => nav.open({ kind: 'balance' })}>
+          <button
+            className="link"
+            onClick={() => nav.open({ kind: 'balance', id: portfolio.current.id })}
+          >
             <Pencil /> Edit balance
           </button>
         </div>

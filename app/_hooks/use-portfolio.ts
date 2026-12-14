@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { analyze } from '@/lib/analysis'
 import type { useDiscovery } from './use-discovery'
-import { hasActivity, marketMints, observe, portfolioValues } from '@/lib/dashboard'
-import { known, type Token } from '@/lib/tokens'
+import { hasActivity, marketMints, portfolioValues } from '@/lib/dashboard'
+import { currentPrices } from '@/lib/portfolio'
+import { known, USD, type Token } from '@/lib/tokens'
+import { observeBook, sessionFor, selectedPractice } from '@/lib/portfolios'
 import { useMarket } from './use-market'
-import { usePlanRunner } from './use-plan-runner'
+import { tradeWindow } from '@/lib/trades'
 import { useSession } from './use-session'
 import { useWalletRefresh } from './use-wallet-refresh'
 
@@ -14,37 +16,48 @@ export function usePortfolio(
   selected: Token | undefined,
   discovery: ReturnType<typeof useDiscovery>,
   retry: number,
-  notify: (message: string) => void,
+  tradePage?: number,
 ) {
-  const { ready, storageError, session, update, latest } = useSession()
+  const { ready, storageError, saveError, dismissError, book, localRevision, update, save } =
+    useSession()
+  const current = selectedPractice(book)
+  const session = sessionFor(book, current)
+  const peers = book.portfolios.filter((p) => p !== current)
   const { active, category, results } = discovery
   const local = category === 'watchlist' ? session.watchlist : session.recent
-  const mints = marketMints(session, selected, active ? [...results, ...(local ?? [])] : [])
+  const history = tradeWindow(session.trades, tradePage ?? 0)
+  const visibleTrades = tradePage === undefined ? session.trades.slice(0, 1) : history.trades
+  const mints = marketMints(
+    session,
+    selected,
+    active ? [...results, ...(local ?? [])] : [],
+    visibleTrades,
+    Date.now(),
+    peers,
+  )
   const market = useMarket(ready, mints, retry)
   const { prices, live, refreshing } = market
-  const walletStatus = useWalletRefresh(session, retry, update)
+  const walletStatus = useWalletRefresh(book, retry, update)
   const values = portfolioValues(session, prices, walletStatus)
   const { wallet, actual, walletReady } = values
 
-  // A new tick alone must not trigger another observation.
+  // Apply marks to the latest saved holdings. Never write back a stale tab snapshot.
   useEffect(() => {
-    if (ready && live) update((current) => observe(current, prices, Date.now(), walletStatus))
-  }, [
-    ready,
-    live,
-    prices,
-    session.holdings,
-    session.pendingUSD,
-    session.wallet,
-    walletStatus,
-    update,
-  ])
+    if (!ready || !live) return
+    void save((latest) => {
+      const now = Date.now()
+      const marks = currentPrices(prices, now)
+      return marks[USD] ? observeBook(latest, marks, now, walletStatus) : latest
+    }, 'background')
+  }, [ready, live, prices, localRevision, walletStatus, save])
 
-  usePlanRunner({ active: ready && live, latest, update, prices, notify })
-
-  // Keep metadata for positions and plans after leaving search.
+  // Retain metadata for closed positions after leaving search.
   const tokens: Record<string, Token> = { ...known }
-  for (const token of [...session.tokens, ...(wallet?.tokens ?? [])]) {
+  for (const token of [
+    ...peers.flatMap((p) => p.tokens),
+    ...(wallet?.tokens ?? []),
+    ...session.tokens,
+  ]) {
     if (!known[token.mint]) tokens[token.mint] = token
   }
 
@@ -52,11 +65,18 @@ export function usePortfolio(
   return {
     ...market,
     ...values,
+    book,
+    save,
+    current,
+    peers,
+    history,
     session,
     analysis: analyze(session, prices),
     update,
     ready,
     storageError,
+    saveError,
+    dismissError,
     walletStatus,
     tokens,
     canMirror,

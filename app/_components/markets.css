@@ -70,8 +70,7 @@
 }
 
 /* List dividers line up with the outer edges of the token icons and amounts. */
-.group,
-article {
+.group {
   padding: 0 14px;
   border-radius: 19px;
   background: var(--white);

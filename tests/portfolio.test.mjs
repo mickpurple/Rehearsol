@@ -1,13 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  applyQuote,
-  valueOf,
-  sample,
-  nextDue,
-  startingUnits,
-  chartSamples,
-} from '../lib/portfolio.ts'
+import { applyQuote, valueOf, sample, startingUnits, chartSamples } from '../lib/portfolio.ts'
 const q = { time: 100, input: 'USD', output: 'SOL', amount: 10, received: 0.12 }
 test('fills keep the original wallet untouched and support round trips', () => {
   const start = { USD: 12 }
@@ -31,9 +24,6 @@ test('retain first observation, skip duplicate', () => {
   assert.equal(sample([tick], tick).length, 1)
   assert.equal(sample(Array(720).fill(tick), { time: 1, practice: 5 })[0], tick)
 })
-test('advance past missed periods without buying repeatedly', () =>
-  assert.equal(nextDue(0, 7, 16 * 86400000), 21 * 86400000))
-
 test('practice budget uses live USDC price at entry', () => {
   const amount = startingUnits(1000, 0.99985)
   assert.equal((amount * 0.99985).toFixed(2), '1000.00')

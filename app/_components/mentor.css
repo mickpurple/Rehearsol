@@ -1,0 +1,57 @@
+/* One short observation. The explanation stays behind the disclosure. */
+.mentor {
+  --tone: var(--accent-ink);
+  scroll-margin-block: 10px;
+  border-radius: 17px;
+  padding: 0 14px;
+  background: linear-gradient(110deg, #eee9ff, #f3f0ff);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.mentor.caution {
+  --tone: #894118;
+  color: var(--tone);
+  background: #fff1e4;
+}
+.mentor button {
+  width: 100%;
+  padding-block: 13px;
+  gap: 10px;
+  text-align: left;
+  font-weight: 480;
+}
+.mentor button span {
+  flex: 1;
+}
+.mentor button small {
+  color: inherit;
+  font-weight: 560;
+}
+.mentor button svg {
+  width: 19px;
+  height: 19px;
+  color: var(--tone);
+}
+.mentor button svg:last-child,
+.intent summary svg:last-child {
+  width: 16px;
+  margin-left: auto;
+}
+.mentor button[aria-expanded='true'] svg:last-child,
+.intent[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.lesson {
+  display: grid;
+  gap: 9px;
+  padding: 11px 1px 15px;
+  border-top: 1px solid #18132612;
+}
+.lesson p {
+  font-size: 14px;
+  color: inherit;
+}
+.lesson strong {
+  color: var(--tone);
+}

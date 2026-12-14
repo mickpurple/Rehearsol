@@ -2,19 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze } from '../lib/analysis.ts'
 import { marketMints, observe } from '../lib/dashboard.ts'
-import { fresh, settle, addPlan, mirrorWallet, watchWallet } from '../lib/session.ts'
+import { fresh, settle, mirrorWallet, watchWallet } from '../lib/session.ts'
 import { SOL, USD, known } from '../lib/tokens.ts'
 
 const now = 100_000
-const marks = (sol, usdc = 1) => ({ [USD]: { usd: usdc }, [SOL]: { usd: sol } })
+const marks = (sol, usdc = 1) => ({
+  [USD]: { usd: usdc, time: now },
+  [SOL]: { usd: sol, time: now },
+})
 const funded = () => observe(fresh(1000), marks(100), now)
-const buy = (session, amount, received, rate = 1, plan) =>
+const buy = (session, amount, received, rate = 1) =>
   settle(
     session,
     known[SOL],
     { input: USD, output: SOL, amount, received, time: now },
-    rate,
-    plan,
+    marks(100, rate),
     now,
   )
 const sell = (session, amount, received, rate = 1) =>
@@ -22,18 +24,16 @@ const sell = (session, amount, received, rate = 1) =>
     session,
     known[SOL],
     { input: SOL, output: USD, amount, received, time: now },
-    rate,
-    undefined,
+    marks(100, rate),
     now,
   )
 const position = (report) => report.rows.find((r) => r.mint === SOL)
 const close = (actual, expected) =>
   assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' vs ' + expected)
 
-test('weighted cost combines scheduled and manual buys, partial sales release proportional cost', () => {
-  const plan = { mint: SOL, amount: 350, days: 7, paused: false, due: 1 }
-  const first = addPlan(buy(funded(), 100, 1), known[SOL], plan)
-  const second = buy(first, 350, 2, 1, plan)
+test('weighted cost combines multiple buys, partial sales release proportional cost', () => {
+  const first = buy(funded(), 100, 1)
+  const second = buy(first, 350, 2)
   const sold = sell(second, 1, 175)
   const report = analyze(sold, marks(200))
   assert.equal(position(report).average, 150)

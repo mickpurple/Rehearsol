@@ -37,7 +37,12 @@ export function useDiscovery(active: boolean, retry: number) {
         const params = category === 'new' ? 'category=new' : 'q=' + encodeURIComponent(term)
         const items = await request<Token[]>('/api/discover?' + params)
         if (cancelled) return
-        setResults(items)
+        // A new pool can contain a long-established token.
+        setResults(
+          category === 'new'
+            ? items.map((token) => ({ ...token, newPoolSeenAt: Date.now() }))
+            : items,
+        )
         setMessage('')
       } catch (error) {
         if (!cancelled) setMessage(errText(error))

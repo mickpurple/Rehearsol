@@ -1,6 +1,6 @@
 # RehearSOL architecture
 
-Start with [the page](../app/page.tsx). It selects a screen, keeps navigation visible, and opens one dialog at a time. The browser owns the practice session. Next.js route handlers talk to market providers and Solana RPC.
+Start with [the page](../app/page.tsx). It selects a screen, keeps navigation visible, and opens one dialog at a time. The browser owns the practice session. Next.js route handlers talk to market providers, Solana RPC and the optional mentor provider.
 
 ## Where to make a change
 
@@ -8,13 +8,17 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 | --- | --- |
 | Change the Home balance or portfolio chart | [Home](../app/_screens/home.tsx) and [Chart](../app/_components/chart.tsx) |
 | Change the header, mode switch or tabs | [Screen](../app/_components/screen.tsx) and [navigation](../app/_hooks/use-navigation.ts) |
+| Manage practice portfolios | [Portfolio state](../lib/portfolios.ts), [switcher](../app/_dialogs/portfolios.tsx) and [editing](../app/_dialogs/edit-portfolio.tsx) |
+| Compare practice portfolios | [Paired observations and returns](../lib/compare-practices.ts) and [comparison UI](../app/_screens/peer-comparison.tsx) |
 | Change token search or picker results | [Discovery](../app/_components/token-list.tsx) and [search requests](../app/_hooks/use-discovery.ts) |
 | Change watchlists, sorting or risk thresholds | [Discovery rules](../lib/discovery.ts) and [pool discovery](../app/api/discover/route.ts) |
 | Change P&L or the holding comparison | [Ledger and calculations](../lib/analysis.ts) and [performance views](../app/_components/performance.tsx) |
 | Edit a token’s details or comparison | [Token detail](../app/_screens/token-detail.tsx) and [Compare](../app/_screens/compare.tsx) |
 | Add or change a dialog | [Dialog selection](../app/_dialogs/dialogs.tsx), [settings](../app/_dialogs/settings.tsx), [wallet](../app/_dialogs/wallet.tsx) and [trade review](../app/_dialogs/deal.tsx) |
-| Change recurring buys | [Plans](../app/_screens/plans.tsx) and [the plan runner](../app/_hooks/use-plan-runner.ts) |
-| Change storage or refresh behavior | [Session storage](../app/_hooks/use-session.ts), [market polling](../app/_hooks/use-market.ts) and [wallet polling](../app/_hooks/use-wallet-refresh.ts) |
+| Track an individual trade | [Trade calculations](../lib/trades.ts), [rows](../app/_components/trade-list.tsx) and [trade details](../app/_dialogs/trade-details.tsx) |
+| Change the journal or mentor | [Entry data and checkpoints](../lib/journal.ts), [insights](../lib/insights.ts), [trade intent](../app/_dialogs/trade-intent.tsx) and [mentor cards](../app/_components/mentor-card.tsx) |
+| Change AI explanations | [Local copy and input checks](../lib/mentor.ts), [server route](../app/api/mentor/route.ts) and [model call](../lib/mentor-service.ts) |
+| Change storage or refresh behavior | [Transactions](../lib/book-store.ts), [session hook](../app/_hooks/use-session.ts), [market polling](../app/_hooks/use-market.ts) and [wallet polling](../app/_hooks/use-wallet-refresh.ts) |
 | Change the math or session rules | [Portfolio math](../lib/portfolio.ts), [session changes](../lib/session.ts) and [dashboard calculations](../lib/dashboard.ts) |
 | Adjust shared controls or styling | [UI components](../app/_components/ui.tsx), [formatting](../lib/format.ts) and [CSS](../app/style.css) |
 | Adjust a specific view | [Token rows and charts](../app/_components/markets.css), [screens](../app/_screens/screens.css) and [dialogs](../app/_dialogs/sheets.css) |
@@ -22,26 +26,32 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 
 ## How a trade reaches the chart
 
-1. [The portfolio hook](../app/_hooks/use-portfolio.ts) restores the saved session and requests prices for holdings, plans, the watched wallet and visible tokens. The first current USDC price converts a new budget once.
-2. A manual trade shows the quote for review. A due plan requests its own quote while the app is visible. Both call `settle` using the latest session. A paused or removed plan cannot spend a pending quote.
-3. The session hook saves the result under `rehearsol.v1`. Dialog drafts, price responses and navigation stay temporary. Mirroring creates a separate practice balance and resets practice history and plans.
-4. `observe` records portfolio values when required prices are available. Compare uses paired observations. Deposits and withdrawals affect the difference.
+1. [The portfolio hook](../app/_hooks/use-portfolio.ts) requests prices across portfolios, prioritizing the selected token and holdings within the 96 non-core mint limit. The first current USDC price converts a new budget once.
+2. Confirming a quote calls `fillPractice` inside an IndexedDB read/write transaction. It finds the reviewed portfolio by ID, checks its creation time and calls `settle` against the latest holdings and ledger.
+3. On commit, [the session hook](../app/_hooks/use-session.ts) updates the tab and notifies its peers via BroadcastChannel or a storage event. Tabs reread on notification, focus and page restoration. Reset and delete check the original portfolio and fill count, which survives journal trimming.
+4. `observeBook` updates all journals and samples fully priced portfolios together, including unchanged peers. Optional `held` and `wallet` values require complete data. Portfolio returns use exact shared timestamps. Missing observations are never backfilled.
 
-The [chart component](../app/_components/chart.tsx) draws Home bars and Compare’s solid practice and dashed wallet lines. The [timeline](../lib/timeline.ts) positions observations by elapsed time, leaving gaps longer than five minutes blank. Both lines share the same breaks and scale. Watch only uses recorded wallet values.
+The [chart component](../app/_components/chart.tsx) draws Home bars and Compare’s solid practice and dashed benchmark lines. The [timeline](../lib/timeline.ts) positions observations by elapsed time, leaving gaps longer than five minutes blank. Both lines share the same breaks and scale. Watch only uses recorded wallet values.
 
 Visible market rows on Home and Explore fetch 24-hour prices through the [chart route](../app/api/chart/route.ts). Missing history leaves that area blank. Searches and the token picker skip the extra chart requests.
 
+## How mentoring works
+
+- A trade stores its entry marks, market metrics, before/after allocation and optional intent. Sales also store the realized change when a ledger exists. `marketMints` includes sold assets during checkpoint windows. A 24h comparison pattern requires five eligible buys with paired observations.
+- Expanding a card posts only a topic, optional trade side, reason category and relative outcome. Server settings select [OpenAI Responses](https://developers.openai.com/api/docs/guides/structured-outputs) with `store: false` or [Groq Chat Completions](https://console.groq.com/docs/structured-outputs). Both use the same strict schema and local checks for topic and wording. Refusals, errors and timeouts leave the built-in explanation available.
+- Each process caches up to 128 results keyed by provider, model and categorical input for one hour, backs off for 30 seconds on failure and limits new model calls to 20 per minute. A distributed deployment needs a shared quota.
+
 ## How wallet refreshes affect Compare
 
-The [wallet route](../app/api/wallet/route.ts) accepts an optional `priority` list of copied mints. [Wallet selection](../lib/wallet.ts) intersects it with current positive balances before filling the 12 non-core slots. Raw quantities survive metadata failures. The route counts mints beyond the cap, and the dashboard adds unsupported rows to the omitted count.
+The [wallet route](../app/api/wallet/route.ts) accepts an optional `priority` list of copied mints. [Wallet selection](../lib/wallet.ts) intersects it with current positive balances before filling the 12 non-core slots. Active copies get priority. A copied mint outside the priority limit that may have been omitted pauses its wallet comparison. Raw quantities survive metadata failures. The route counts mints beyond the cap, and the dashboard adds unsupported rows to the omitted count.
 
-[Wallet polling](../app/_hooks/use-wallet-refresh.ts) rechecks legacy snapshots without `metadataFailed`. The dashboard pauses mirroring and paired observations while refreshing, after a failed read or when a copied balance lacks required data. See [wallet tests](../tests/wallet.test.mjs).
+[Wallet polling](../app/_hooks/use-wallet-refresh.ts) rechecks legacy snapshots without `metadataFailed`. The dashboard pauses mirroring and wallet observations while refreshing, after a failed read or when a copied balance lacks required data. See [wallet tests](../tests/wallet.test.mjs).
 
 ## What I’d improve next
 
 ### 1. Make the wallet and charts easier to read
 
-- Check whether newcomers can find Watch only from the balance menu and understand what copying a wallet replaces.
+- Check whether newcomers can find Watch only from the balance menu and understand that a wallet copy gets its own practice history.
 - Give public token details a URL so browser Back works. Keep wallet addresses and trade drafts out of URLs.
 
 ### 2. Make retries predictable
@@ -50,8 +60,10 @@ The [browser request helper](../lib/request.ts) times out after 18 seconds. Seve
 
 ### 3. Keep local practice simple
 
-The current browser model fits single-device practice. Validate saved session data before rendering and add a migration when the storage format changes. Two tabs can still write competing updates. Coordinate plan execution across tabs before supporting concurrent use. A server-side scheduler becomes useful if plans need to run while the app is closed.
+IndexedDB stores the v2 collection under `rehearsol / books / rehearsol.v2`. First open imports v2 or legacy v1 local storage and removes the matching source only after commit. Extend the v2 structure checks to nested ledgers and trades.
 
 ## Checks
 
-Run `npm test` for portfolio and session rules, `npm run check` for types and `npm run build` for the production build. For UI changes, walk through the [practice flow](../README.md#try-the-flow). Also dismiss a slow wallet request and refresh prices while two plans are due. A dismissed wallet should stay disconnected, and each due plan should be attempted at most once in that batch.
+Run `npm test`, `npm run check` and `npm run build`. Walk through the [practice flow](../README.md#try-the-flow). Check that a dismissed wallet request stays disconnected and that a missing price hides the affected comparison. See [trade tests](../tests/trades.test.mjs) for buys, sales, repricing and deposits.
+
+For the optional [multi-tab regression](../tests/tabs.browser.cjs), run `node tests/tabs.browser.cjs 3210` against the local app with Chrome and `playwright-core` available on Node’s module path. It uses a fresh browser context and simulated API responses.

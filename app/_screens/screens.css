@@ -127,7 +127,7 @@
   font-size: min(7.7vw, 33px);
 }
 
-/* Plans and first-time wallet states. */
+/* First-time comparison and wallet states. */
 .empty {
   display: flex;
   flex-direction: column;
@@ -150,19 +150,17 @@
 .empty .primary {
   margin-top: 10px;
 }
-article {
-  padding: 16px;
-}
-article p {
-  margin: 14px 0;
-  font-size: 14px;
-}
-
 /* Line style identifies each portfolio even without color. */
 .dual {
   --wash: #ede6ff;
 }
 .dual .balance {
+  margin-top: 12px;
+}
+.dual .intro {
+  margin-top: 6px;
+}
+.dual figure {
   margin-top: 12px;
 }
 .chart polyline {
@@ -217,9 +215,6 @@ article p {
   margin-top: 3px;
   overflow-wrap: anywhere;
 }
-.driver {
-  border-top: 1px solid var(--line);
-}
 .resultHead {
   display: flex;
   flex-wrap: wrap;
@@ -252,4 +247,112 @@ dialog .results .summary + .summary {
   .totals b {
     font-size: 17px;
   }
+}
+
+.mode > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.tokenBalances .summary::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #b99afb;
+}
+.tokenBalances .summary + .summary::before {
+  background: #5bcdab;
+}
+.tokenBalances b {
+  margin-left: auto;
+}
+.tokenBalances .link {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Only shown when there is a second practice portfolio. */
+.comparePick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.comparePick button {
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 15px;
+  font-size: 14px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  gap: 5px;
+}
+.comparePick button:not(:only-child) {
+  flex: 1;
+}
+.comparePick button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.comparePick svg.lucide {
+  width: 16px;
+}
+.peerChart .intro {
+  overflow-wrap: anywhere;
+}
+.peerChart .watchLine {
+  color: var(--accent-ink);
+  --marker: #b99afb;
+}
+.totals button {
+  overflow-wrap: anywhere;
+}
+.peerTotals button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: flex-start;
+  gap: 0;
+}
+.peerTotals button::before {
+  margin: 4px 0 7px;
+}
+.peerTotals b {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.peerTotals button:last-child::before {
+  border-color: var(--accent-ink);
+}
+.weights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) 14px;
+  gap: 5px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.caption.weights {
+  padding-inline: 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.weights > span:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+.weights .coin {
+  height: 32px;
+  width: 32px;
+}
+.weights > b {
+  max-width: none;
+}
+.weights > svg.lucide {
+  width: 16px;
 }

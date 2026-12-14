@@ -120,3 +120,143 @@ dialog .chips:not(.segmented) button[aria-pressed='true'] {
     border-radius: 28px;
   }
 }
+
+/* Intent is optional and never adds a confirmation step. */
+.intent {
+  margin-block: -7px;
+}
+.intent summary,
+.entryFacts summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 36px;
+  color: #494651;
+}
+.intent summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.intent summary::-webkit-details-marker {
+  display: none;
+}
+.intent summary svg {
+  width: 17px;
+  height: 17px;
+}
+.intent div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+.intent button {
+  background: var(--white);
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  color: #494651;
+  font-size: 14px;
+}
+.intent button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.intent textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  background: var(--white);
+  color: var(--ink);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  margin: 9px 0 4px;
+}
+.intentRecord {
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.entryFacts {
+  margin-top: -6px;
+}
+.entryFacts summary {
+  padding-block: 8px;
+}
+.entryFacts .note {
+  margin-top: 9px;
+}
+
+/* Portfolio selection uses the same rows and bottom sheet as the token picker. */
+dialog .caption {
+  margin: 4px 3px -6px;
+}
+dialog .practiceRows .row {
+  justify-content: start;
+  min-height: 68px;
+}
+.practiceRows .row > span:nth-child(2) {
+  flex: 1;
+}
+.practiceRows .row[aria-pressed='true'] > svg {
+  color: #6141af;
+}
+.practiceIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--lilac);
+  color: #6141af;
+}
+.practiceIcon.walletIcon {
+  background: var(--mint);
+  color: #176650;
+}
+.addPractice {
+  align-self: flex-start;
+  padding-inline: 10px;
+  gap: 8px;
+  color: #6141af;
+  min-height: 40px;
+  margin-block: -6px;
+}
+.destination {
+  width: 100%;
+  min-height: 44px;
+  background: var(--white);
+  padding: 10px 14px;
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.destination strong {
+  margin-left: auto;
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.destination:disabled {
+  opacity: 1;
+}
+.destination[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+dialog strong {
+  overflow-wrap: anywhere;
+}
+.row.danger {
+  color: #a13535;
+}
+.primary.danger {
+  background: #a13535;
+}

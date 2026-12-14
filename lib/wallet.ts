@@ -1,7 +1,7 @@
 import { valid } from './providers.ts'
-import { known, SOL, type Holdings } from './tokens.ts'
+import { EXTRA_MINT_LIMIT, known, SOL, type Holdings } from './tokens.ts'
 
-export const EXTRA_MINT_LIMIT = 12
+export { EXTRA_MINT_LIMIT }
 
 type TokenAccount = {
   account: {
@@ -17,12 +17,7 @@ export function walletBalances(native: number, accounts: TokenAccount[][]): Hold
   for (const account of accounts.flat()) {
     const { mint, tokenAmount } = account.account.data.parsed.info
     const quantity = Number(tokenAmount.uiAmountString)
-    if (
-      !valid(mint) ||
-      !tokenAmount.uiAmountString ||
-      !Number.isFinite(quantity) ||
-      quantity < 0
-    )
+    if (!valid(mint) || !tokenAmount.uiAmountString || !Number.isFinite(quantity) || quantity < 0)
       throw Error()
     if (quantity > 0) all[mint] = (all[mint] || 0) + quantity
   }

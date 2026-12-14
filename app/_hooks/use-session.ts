@@ -1,59 +1,116 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fresh, type Session } from '@/lib/session'
+import { channelName, transactBook, type Change } from '@/lib/book-store'
+import { activate, changeSession, newBook, sessionFor, type Book } from '@/lib/portfolios'
+import type { Session } from '@/lib/session'
 
-const storageKey = 'rehearsol.v1'
-export type UpdateSession = (change: (session: Session) => Session) => void
+type SaveMode = 'edit' | 'select' | 'background'
+export type UpdateSession = (
+  change: (session: Session) => Session,
+  mode?: SaveMode,
+) => Promise<Session | undefined>
+
+function failureMessage(error: unknown) {
+  if (error instanceof DOMException && error.name === 'QuotaExceededError')
+    return 'Storage is full. Your change was not saved. Free up space and try again.'
+  if (error instanceof Error && !(error instanceof DOMException) && error.name === 'Error')
+    return error.message
+  return 'Unable to save in this browser. Check your storage settings and try again.'
+}
 
 export function useSession() {
-  const [session, setSession] = useState(() => fresh())
+  const [book, setBook] = useState(() => newBook())
+  const [localRevision, setLocalRevision] = useState(0)
   const [ready, setReady] = useState(false)
-  const [storageError, setStorageError] = useState(false)
-  const latest = useRef(session)
+  const [storageError, setStorageError] = useState('')
+  const [saveError, setSaveError] = useState('')
+  const channel = useRef<BroadcastChannel | null>(null)
+  const selection = useRef<string | undefined>(undefined)
 
-  // A plan quote can arrive between two renders. Always use the latest balance.
-  const update = useCallback<UpdateSession>((change) => {
-    const next = change(latest.current)
-    if (next === latest.current) return
-    latest.current = next
-    setSession(next)
+  // Keep each open tab on its own portfolio unless that portfolio was deleted.
+  const display = useCallback((saved: Book, select = false) => {
+    const visible = !select && selection.current ? activate(saved, selection.current) : saved
+    selection.current = visible.activeId
+    setBook(visible)
+    setStorageError('')
+    return visible
   }, [])
 
-  useEffect(() => {
-    function restore(raw: string | null) {
-      if (!raw) return
+  const save = useCallback(
+    async (change: Change, mode: SaveMode = 'select') => {
       try {
-        const saved: Session = JSON.parse(raw)
-        update(() => saved)
+        const { book: saved, changed } = await transactBook(change)
+        const visible = display(saved, mode === 'select')
+        if (mode !== 'background') setSaveError('')
+        if (changed) {
+          if (mode !== 'background') setLocalRevision((count) => count + 1)
+          // Only wake other tabs. A notification never carries a writable snapshot.
+          try {
+            if (channel.current) channel.current.postMessage('changed')
+            else localStorage.setItem(channelName, String(Math.random()))
+          } catch {
+            // Focus and page restoration also reload the committed state.
+          }
+        }
+        return visible
+      } catch (error) {
+        if (mode === 'background') setStorageError(failureMessage(error))
+        else setSaveError(failureMessage(error))
+      }
+    },
+    [display],
+  )
+
+  const update = useCallback<UpdateSession>(
+    async (change, mode = 'edit') => {
+      const next = await save((current) => changeSession(current, change), mode)
+      if (next) return sessionFor(next)
+    },
+    [save],
+  )
+
+  useEffect(() => {
+    let cancelled = false
+    let initialized = false
+    async function load() {
+      try {
+        const state = await transactBook(initialized ? 'read' : 'open')
+        if (cancelled) return
+        initialized = true
+        display(state.book)
+        setReady(true)
       } catch {
-        setStorageError(true)
+        if (!cancelled)
+          setStorageError('Unable to load saved portfolios. Check browser storage and reload.')
       }
     }
-
+    const sync = () => {
+      if (!document.hidden) void load()
+    }
+    const storage = (event: StorageEvent) => {
+      if (event.key === channelName) sync()
+    }
     try {
-      restore(localStorage.getItem(storageKey))
+      channel.current = new BroadcastChannel(channelName)
+      channel.current.onmessage = () => void load()
     } catch {
-      setStorageError(true)
+      // Older or restricted browsers can still receive storage events.
     }
-    setReady(true)
-
-    // Pick up practice changes saved by another tab.
-    function sync(event: StorageEvent) {
-      if (event.key === storageKey) restore(event.newValue)
+    window.addEventListener('storage', storage)
+    window.addEventListener('pageshow', sync)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    void load()
+    return () => {
+      cancelled = true
+      channel.current?.close()
+      channel.current = null
+      window.removeEventListener('storage', storage)
+      window.removeEventListener('pageshow', sync)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
     }
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
-  }, [update])
+  }, [display])
 
-  useEffect(() => {
-    // Never overwrite a saved portfolio with the initial empty state.
-    if (!ready) return
-    try {
-      const encoded = JSON.stringify(session)
-      if (localStorage.getItem(storageKey) !== encoded) localStorage.setItem(storageKey, encoded)
-    } catch {
-      setStorageError(true)
-    }
-  }, [session, ready])
-
-  return { session, ready, storageError, update, latest }
+  const dismissError = useCallback(() => setSaveError(''), [])
+  return { book, localRevision, ready, storageError, saveError, dismissError, update, save }
 }

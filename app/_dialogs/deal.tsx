@@ -1,59 +1,72 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react'
-import { money, number, date, short } from '@/lib/format'
-import { DAY, EXPIRES, PRICE_MAX_AGE } from '@/lib/portfolio'
-import { riskNotes } from '@/lib/discovery'
+import { money, number, short } from '@/lib/format'
+import { EXPIRES, PRICE_MAX_AGE } from '@/lib/portfolio'
+import type { Intent } from '@/lib/journal'
+import type { ScreenProps } from '../_components/screen'
+import { Destination } from './portfolios'
+import { warning } from '@/lib/insights'
+import { MentorCard } from '../_components/mentor-card'
+import { TradeIntent } from './trade-intent'
 import { request, errText } from '@/lib/request'
-import type { Plan } from '@/lib/session'
-import { known, USD, type Token, type Quote, type Holdings, type Prices } from '@/lib/tokens'
+import { known, USD, type Token, type Quote } from '@/lib/tokens'
 import { TokenIcon } from '../_components/ui'
 
-const intervals = [
-  { days: 1, label: 'Daily' },
-  { days: 7, label: 'Weekly' },
-  { days: 14, label: 'Every 2 weeks' },
-]
-
-type DealProps = {
+type DealProps = ScreenProps & {
   token: Token
-  prices: Prices
-  balances: Holdings
-  kind: 'buy' | 'sell' | 'plan'
-  hasPlan: boolean
-  onFill: (quote: Quote) => void
-  onPlan: (plan: Plan) => void
+  kind: 'buy' | 'sell'
+  onFill: (quote: Quote, intent: Intent) => Promise<void>
   close: () => void
 }
 
-export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, close }: DealProps) {
+export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) {
+  const { current, session, prices, offline } = portfolio
+  const { hidden } = nav
+  const [intent, setIntent] = useState<Intent>({})
   const selling = kind === 'sell'
-  const planning = kind === 'plan'
-  const duplicatePlan = planning && hasPlan
-
   // Keep the text as typed so a trailing decimal point is allowed.
   const [rawAmount, setRawAmount] = useState(selling ? '' : '25')
-  const [days, setDays] = useState(7)
-  const [quote, setQuote] = useState<Quote>()
+  const [review, setReview] = useState<{ quote: Quote; id: string; since: number }>()
+  // Another tab can delete or reset the destination while a quote is in flight.
+  const quote =
+    review?.id === current.id && review.since === current.since ? review.quote : undefined
+  useEffect(() => {
+    if (review && !quote) setReview(undefined)
+  }, [review, quote])
   const [error, setError] = useState('')
+  const confirming = useRef(false)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(Date.now)
 
-  // Buys and plans spend USDC. Sales spend the selected token.
+  // Buys spend USDC. Sales spend the selected token.
   const currency = selling ? token.symbol : 'USDC'
-  const available = balances[selling ? token.mint : USD] || 0
+  const available = session.holdings[selling ? token.mint : USD] || 0
   const amount = Number(rawAmount)
   const valid = Number.isFinite(amount) && amount > 0 && amount <= available
 
   // A market price can still be current after the quote expires.
   const price = prices[token.mint]
   const live =
+    !offline &&
     price &&
     now - price.time < PRICE_MAX_AGE &&
     prices[USD] &&
     now - prices[USD].time < PRICE_MAX_AGE
-  const risks = riskNotes(token, price)
   const remaining = quote ? EXPIRES - (now - quote.time) : 0
   const fresh = remaining > 0
+  const caution = live
+    ? warning({
+        session,
+        prices,
+        token,
+        side: kind,
+        amount: quote && !fresh ? 0 : amount,
+        quote: fresh ? quote : undefined,
+        reason: intent.reason,
+        now,
+        hidden,
+      })
+    : undefined
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
@@ -61,19 +74,22 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
   }, [])
 
   async function submit() {
-    // Plans request a quote only when a purchase is due.
-    if (planning) {
-      onPlan({ mint: token.mint, days, amount, due: Date.now() + days * DAY, paused: false })
-      return
-    }
-
+    if (confirming.current) return
     // Always let the user review a replacement quote before filling it.
     if (quote && fresh && Date.now() - quote.time < EXPIRES) {
-      onFill(quote)
+      confirming.current = true
+      setBusy(true)
+      try {
+        await onFill(quote, intent)
+      } finally {
+        confirming.current = false
+        setBusy(false)
+      }
       return
     }
 
     setBusy(true)
+    portfolio.dismissError()
     setError('')
     try {
       const preview = await request<Quote>('/api/quote', {
@@ -83,7 +99,7 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
         decimals: token.decimals,
       })
       setNow(Date.now())
-      setQuote(preview)
+      setReview({ quote: preview, id: current.id, since: current.since })
     } catch (error) {
       setError(errText(error))
     } finally {
@@ -92,8 +108,7 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
   }
 
   function actionLabel() {
-    if (planning) return 'Create practice plan'
-    if (busy) return 'Getting quote…'
+    if (busy) return confirming.current ? 'Saving trade…' : 'Getting quote…'
     if (!quote) return 'Review quote'
     return fresh ? 'Confirm practice ' + kind : 'Refresh quote'
   }
@@ -111,11 +126,7 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
           {token.symbol} · Mint {short(token.mint)}
         </small>
       )}
-      {duplicatePlan && (
-        <p className="warn" role="alert">
-          A plan for this token already exists. Manage it in Plans.
-        </p>
-      )}
+      <Destination nav={nav} portfolio={portfolio} locked={busy || !!quote} />
       {quote ? (
         <QuoteReview
           quote={quote}
@@ -123,14 +134,15 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
           remaining={remaining}
           busy={busy}
           onEdit={() => {
-            setQuote(undefined)
+            portfolio.dismissError()
+            setReview(undefined)
             setError('')
           }}
         />
       ) : (
         <>
           <label className="field">
-            {planning ? 'Amount per purchase' : selling ? 'Quantity to sell' : 'Amount to spend'}
+            {selling ? 'Quantity to sell' : 'Amount to spend'}
             <span>
               <input
                 inputMode="decimal"
@@ -160,12 +172,17 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
           <p className="note">
             Available · {number(available, 10)} {currency}
           </p>
-          {planning && <Schedule days={days} now={now} onChange={setDays} />}
         </>
       )}
+      <TradeIntent
+        key={quote ? 'review' : 'entry'}
+        selling={selling}
+        intent={intent}
+        onChange={setIntent}
+      />
       {amount > available && <p className="warn">Not enough {currency} in practice.</p>}
       {!live && <p className="warn">Waiting for a current price.</p>}
-      {live && risks.length > 0 && <p className="warn">{risks[0]}</p>}
+      <MentorCard insight={caution} warning />
       {error && (
         <p className="warn" role="alert">
           {error}
@@ -174,48 +191,13 @@ export function Deal({ token, prices, balances, kind, hasPlan, onFill, onPlan, c
       <p className="safety">
         <ShieldCheck size={17} /> Virtual funds only. Your wallet stays untouched.
       </p>
-      <button
-        className="primary wide"
-        disabled={!valid || busy || !live || duplicatePlan}
-        onClick={submit}
-      >
+      <button className="primary wide" disabled={!valid || busy || !live} onClick={submit}>
         {actionLabel()}
         {fresh ? <Check /> : <ArrowRight />}
       </button>
       <button className="subtle wide" onClick={close}>
         Cancel
       </button>
-    </>
-  )
-}
-
-function Schedule({
-  days,
-  now,
-  onChange,
-}: {
-  days: number
-  now: number
-  onChange: (days: number) => void
-}) {
-  return (
-    <>
-      <strong>Repeat</strong>
-      <div className="chips">
-        {intervals.map((interval) => (
-          <button
-            key={interval.days}
-            aria-pressed={days === interval.days}
-            onClick={() => onChange(interval.days)}
-          >
-            {interval.label}
-          </button>
-        ))}
-      </div>
-      <p className="note">
-        First purchase on {date(now + days * DAY)}. Runs when you open the app or keep it open.
-        Missed intervals are skipped. A failed quote leaves the plan due.
-      </p>
     </>
   )
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { balance, date, short, time } from '@/lib/format'
 import { errText } from '@/lib/request'
-import { mirrorWallet, watchWallet } from '@/lib/session'
+import { createPractice, nameIssue, suggestedName } from '@/lib/portfolios'
+import { NameField } from './edit-portfolio'
+import { mirrorWallet, sameWallet, watchWallet } from '@/lib/session'
 import { WalletWarning, type ScreenProps } from '../_components/screen'
 import { readWallet } from '../_hooks/use-wallet-refresh'
 
@@ -43,9 +45,15 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
       if (closed.current) return
       if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(key))
         throw Error('Paste a public Solana address only.')
-      const snapshot = await readWallet(key, portfolio.session)
+      const snapshot = await readWallet(key, portfolio.book)
       if (closed.current) return
-      portfolio.update((current) => watchWallet(current, snapshot))
+      const saved = await portfolio.update((current) => {
+        if (closed.current) return current
+        if (current.wallet?.address !== portfolio.book.wallet?.address)
+          throw Error('The watched wallet changed in another tab. Review it before replacing it.')
+        return watchWallet(current, snapshot)
+      })
+      if (!saved || closed.current) return
       nav.go('Home', true)
     } catch (error) {
       if (!closed.current) setError(errText(error))
@@ -94,35 +102,45 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
   )
 }
 
-export function MirrorWallet({ nav, portfolio }: ScreenProps) {
-  const { wallet, canMirror, actual, update, walletReady } = portfolio
+export function MirrorWallet({
+  nav,
+  portfolio,
+  initialName,
+}: ScreenProps & { initialName?: string }) {
+  const { wallet, canMirror, actual, save, walletReady, book } = portfolio
+  const [name, setName] = useState(() => initialName ?? suggestedName(book, 'Wallet mirror'))
+  const issue = nameIssue(book, name)
   if (!wallet) return <p>No watch-only wallet selected.</p>
 
-  function mirror() {
+  async function mirror() {
     if (!wallet || !canMirror) return
-    update((current) => mirrorWallet(current, wallet, actual.total, portfolio.prices))
+    const copy = mirrorWallet(portfolio.session, wallet, actual.total, portfolio.prices)
+    const saved = await save((current) => {
+      if (!sameWallet(current.wallet, wallet))
+        throw Error('Wallet balances changed. Review the latest copy.')
+      return createPractice(current, name, copy)
+    })
+    if (!saved) return
     nav.go('Home', false)
     nav.notify('Practice copy created. Your wallet stays read-only.')
   }
 
   return (
     <>
+      <NameField name={name} setName={setName} issue={issue} />
       <strong>{short(wallet.address)}</strong>
       {walletReady && (
         <p>
-          {balance(actual.total, nav.hidden)} across {Object.keys(wallet.holdings).length}{' '}
-          supported positions. {wallet.omitted} assets excluded.
+          {balance(actual.total, nav.hidden)} across {Object.keys(wallet.holdings).length} supported
+          positions. {wallet.omitted} assets excluded.
         </p>
       )}
       <p className="note">
         Wallet snapshot · {date(wallet.time)} at {time(wallet.time)}
       </p>
       <WalletWarning nav={nav} portfolio={portfolio} />
-      <p>
-        This replaces your practice holdings, trades and plans with an independent copy. Your
-        real wallet stays unchanged.
-      </p>
-      <button className="primary wide" disabled={!canMirror} onClick={mirror}>
+      <p>This creates a new practice portfolio. Your other portfolios and wallet stay unchanged.</p>
+      <button className="primary wide" disabled={!canMirror || !!issue} onClick={mirror}>
         Create practice copy
       </button>
       {portfolio.walletStatus === 'ready' &&

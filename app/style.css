@@ -375,6 +375,19 @@ footer {
   font-size: 14px;
 }
 
+.toast:has(button) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 2px 16px;
+}
+.toast button {
+  color: var(--lilac);
+  min-height: 42px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* The footer scrolls with the content. Navigation stays within thumb reach. */
 footer {
   margin-top: auto;
@@ -446,7 +459,6 @@ nav [aria-current] .lucide-compass path {
   color: white;
   fill: white;
 }
-nav [aria-current] .lucide-calendar-days,
 nav [aria-current] .rings {
   stroke-width: 2.15;
 }

@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
-import { date, money, percent, signedMoney, time } from '@/lib/format'
-import { USD } from '@/lib/tokens'
+import { date, money, percent, quantity, short, signedMoney, time } from '@/lib/format'
+import { known } from '@/lib/tokens'
 import type { ScreenProps } from './screen'
 import { Change, TokenIcon } from './ui'
 
@@ -73,7 +73,7 @@ export function Performance({ nav, portfolio }: ScreenProps) {
 export function PositionDetails({ nav, portfolio, mint }: ScreenProps & { mint: string }) {
   const { analysis } = portfolio
   const row = analysis?.rows.find((item) => item.mint === mint)
-  if (!row || !analysis || nav.real || nav.hidden) return null
+  if (!row || !analysis || nav.hidden) return null
   return (
     <>
       <div className="heading">
@@ -105,11 +105,9 @@ export function PositionDetails({ nav, portfolio, mint }: ScreenProps & { mint: 
         <div className="summary">
           Total P&amp;L<b>{signedMoney(row.profit)}</b>
         </div>
-        {analysis.origin !== 'budget' && (
-          <div className="summary">
-            Impact vs holding<b>{signedMoney(row.impact)}</b>
-          </div>
-        )}
+        <div className="summary">
+          Impact vs holding<b>{signedMoney(portfolio.live ? row.impact : undefined)}</b>
+        </div>
       </div>
       {analysis.origin !== 'budget' && (
         <p className="note">
@@ -121,64 +119,43 @@ export function PositionDetails({ nav, portfolio, mint }: ScreenProps & { mint: 
   )
 }
 
-export function HoldingComparison({ portfolio, nav }: ScreenProps) {
-  const { analysis, tokens } = portfolio
-  if (nav.hidden || !analysis) return null
-  const { held, impact, start, origin, since, rows } = analysis
-  const driver = rows
-    .filter((r) => r.mint !== USD && Math.abs(r.impact ?? 0) >= 0.005)
-    .sort((a, b) => Math.abs(b.impact!) - Math.abs(a.impact!))[0]
+export function StartingHoldings({ nav, portfolio }: ScreenProps) {
+  const { analysis, tokens, live } = portfolio
+  if (nav.hidden) return <p>Show amounts to see your starting holdings.</p>
+  if (!analysis) return <p>Waiting for starting prices.</p>
+  const { held, rows, since, start } = analysis
   return (
     <>
-      <h2>What if you just held?</h2>
-      {held === undefined || impact === undefined ? (
-        <p className="note">Waiting for prices for the original holdings.</p>
-      ) : (
-        <div className="group">
-          <div className="summary">
-            Unchanged holdings<b>{money(held)}</b>
-          </div>
-          <div className="summary">
-            Practice difference
-            <b>
-              {signedMoney(impact)} · {percent(impact, start)}
-            </b>
-          </div>
-          {driver && (
-            <button
-              className="row driver"
-              onClick={() => {
-                nav.setReal(false)
-                nav.select(tokens[driver.mint])
-              }}
-            >
-              <TokenIcon token={tokens[driver.mint]} />
-              <span>
-                {driver.units > driver.openingUnits
-                  ? 'Bought'
-                  : driver.units < driver.openingUnits
-                    ? 'Sold'
-                    : 'Traded'}{' '}
-                {tokens[driver.mint].symbol}
-                <small>Largest token impact</small>
-              </span>
-              <b>{signedMoney(driver.impact)}</b>
-              <ChevronRight />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="resultHead">
+        <strong>{live && held !== undefined ? money(held) : '—'}</strong>
+      </div>
       <p className="note">
-        {origin === 'snapshot'
-          ? 'Tracking starts at the first priced snapshot on ' +
-            date(since) +
-            ' at ' +
-            time(since) +
-            '.'
-          : 'Uses your original copy at today’s prices.'}{' '}
-        Later wallet activity is excluded. The difference is shown in dollars and as a share of your
-        starting balance.
+        Your original {money(start)} at today’s prices, keeping the quantities from {date(since)} at{' '}
+        {time(since)}.
       </p>
+      <div className="caption">
+        <span>Starting holdings</span>
+        <span>Value today</span>
+      </div>
+      <div className="group">
+        {rows
+          .filter((row) => row.openingUnits > 0)
+          .map((row) => {
+            const token = tokens[row.mint]
+            return (
+              <button key={row.mint} className="row" onClick={() => nav.select(token)}>
+                <TokenIcon token={token} />
+                <span>
+                  {token.symbol}
+                  {!known[row.mint] && <small className="mint">{short(row.mint)}</small>}
+                  <small>{quantity(row.openingUnits)}</small>
+                </span>
+                <b>{live && row.held !== undefined ? money(row.held) : '—'}</b>
+                <ChevronRight />
+              </button>
+            )
+          })}
+      </div>
     </>
   )
 }

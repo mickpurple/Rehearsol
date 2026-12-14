@@ -65,8 +65,6 @@ export function Chart({
 }) {
   const [start, end] = axisLabels(times)
   const segments = times ? timeline(times) : []
-  const gaps = Math.max(0, segments.length - 1)
-  const gapLabel = gaps > 0 ? gaps + (gaps === 1 ? ' data gap' : ' data gaps') : ''
   const bars = other ? [] : times ? timelineBars(values, segments, 34) : chartSamples(values, 34)
   // Both comparison lines share the same scale. Single series use rounded bars.
   const y = scale(other ? [...values, ...other] : values, 5, other ? 77 : 62)
@@ -95,7 +93,7 @@ export function Chart({
       <svg
         className="chart"
         viewBox="0 0 346 84"
-        aria-label={gapLabel ? label + ', ' + gapLabel : label}
+        aria-label={segments.length > 1 ? label + '. Some periods have no recorded values.' : label}
         role="img"
         preserveAspectRatio="none"
       >
@@ -121,7 +119,6 @@ export function Chart({
       </svg>
       <figcaption>
         <span>{start}</span>
-        {gapLabel && <span>{gapLabel}</span>}
         <span>{end}</span>
       </figcaption>
     </figure>
