@@ -200,8 +200,11 @@ function Overview({ nav, portfolio }: ScreenProps) {
       {showHistory && (
         <Chart
           values={history.map((point) => (real ? point.wallet! : point.practice))}
-          label="Portfolio observations since start"
+          label={real ? 'wallet observations' : 'practice observations'}
+          names={[real ? 'Wallet' : 'Practice']}
+          now={portfolio.now}
           times={history.map((point) => point.time)}
+          steps={history.map((point) => point.step)}
         />
       )}
     </>

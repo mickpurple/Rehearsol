@@ -1,5 +1,5 @@
 import type { Intent, Horizon, entrySnapshot } from './journal.ts'
-import { USD, type Prices, type Quote } from './tokens.ts'
+import { USD, type Price, type Quote } from './tokens.ts'
 
 // Older sessions only have the quote timestamp.
 export type Trade = Quote & {
@@ -22,7 +22,7 @@ export function tradeWindow(history: Trade[], requested: number) {
 }
 
 // Freeze both quantities at the fill. Later trades never change this comparison.
-export function compareTrade(trade: Quote, prices: Prices) {
+export function compareTrade(trade: Quote, prices: Record<string, Pick<Price, 'usd' | 'time'>>) {
   const input = prices[trade.input]
   const output = prices[trade.output]
   if (!input || !output) return

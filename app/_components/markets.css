@@ -284,3 +284,41 @@ figcaption {
     height: 36px;
   }
 }
+
+.chartRanges {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.chartRanges button {
+  flex: 1;
+  min-height: 36px;
+  font-size: 13px;
+  color: var(--muted);
+  border-radius: 18px;
+}
+.chartRanges button[aria-pressed='true'] {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.chartPlot {
+  position: relative;
+}
+.chartCursor {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+.chartReading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.chartReading b {
+  color: var(--ink);
+}

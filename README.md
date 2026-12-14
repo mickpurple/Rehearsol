@@ -23,16 +23,18 @@ npm run dev -- --port 3210
 
 Open [RehearSOL](http://127.0.0.1:3210). Internet access is required for live data. Public endpoints work without credentials and may throttle requests. For higher limits copy `.env.example` to `.env.local`, set any optional server variables and restart Next.js. Never paste credentials into the app. Never commit local secrets.
 
-| Variable | Purpose |
-| --- | --- |
-| COINGECKO_API_KEY | Optional CoinGecko API access |
-| COINGECKO_PLAN | Set to `pro` for Analyst or `demo` for a Demo key |
-| JUPITER_API_KEY | Optional quote and token data access |
-| SOLANA_RPC_URL | Optional mainnet RPC endpoint |
-| AI_PROVIDER | Mentor provider, either `openai` (default) or `groq` |
-| AI_MODEL | Leave blank for the provider default, [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) on OpenAI or [`openai/gpt-oss-120b`](https://console.groq.com/docs/structured-outputs) on Groq |
-| OPENAI_API_KEY | Server key for OpenAI explanations |
-| GROQ_API_KEY | Server key for Groq explanations |
+| Variable          | Purpose                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| COINGECKO_API_KEY | Optional CoinGecko API access                                                                                                                                                                                 |
+| COINGECKO_PLAN    | Set to `pro` for Analyst or `demo` for a Demo key                                                                                                                                                             |
+| JUPITER_API_KEY   | Optional quote and token data access                                                                                                                                                                          |
+| SOLANA_RPC_URL    | Optional mainnet RPC endpoint                                                                                                                                                                                 |
+| AI_PROVIDER       | Mentor provider, either `openai` (default) or `groq`                                                                                                                                                          |
+| AI_MODEL          | Leave blank for the provider default, [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) on OpenAI or [`openai/gpt-oss-120b`](https://console.groq.com/docs/structured-outputs) on Groq |
+| OPENAI_API_KEY    | Server key for OpenAI explanations                                                                                                                                                                            |
+| GROQ_API_KEY      | Server key for Groq explanations                                                                                                                                                                              |
+| TRACKER_URL       | Optional [Cloudflare price Worker](tracker/README.md) origin                                                                                                                                                  |
+| TRACKER_SECRET    | Shared secret between Next.js and the price Worker                                                                                                                                                            |
 
 To switch to Groq, set `AI_PROVIDER=groq`, clear `AI_MODEL`, add `GROQ_API_KEY` in `.env.local` and restart Next.js. Custom models must support strict JSON schema output on the selected provider’s API.
 
@@ -54,7 +56,9 @@ Amber warnings and lilac insights appear automatically. Tap to expand an explana
 
 Expanding a card can send the topic, trade side, selected reason category and relative outcome to the configured provider. The mentor request excludes notes, token details, balances and wallet addresses. AI explanations are labelled. Without a key or a usable response, the app shows a built-in explanation. Trading never waits for the model.
 
-New trades save entry conditions in this browser. While open, the app checks the two sides after 1 hour, 24 hours and 7 days. It skips a checkpoint if either price is unavailable within five minutes of the target. Each portfolio has its own journal. Resetting or deleting a portfolio clears its journal.
+New trades save entry conditions in this browser. The app compares both sides after 1 hour, 24 hours and 7 days. When you return, it can recover missing checks from shared observations, even after a sale. Both prices must be available in the same snapshot within five minutes starting at the target. Gaps in collection and reduced detail after seven days can leave checks missing. Each portfolio has its own journal. Resetting or deleting a portfolio clears its journal.
+
+Compare → Trades looks for repeated outcomes among at least five buys or five sales at the same checkpoint. It can group trades by your chosen reason and flag early leads that faded. Missing checks are excluded.
 
 ## Reading results
 
@@ -69,9 +73,13 @@ Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000,
 
 ## How CoinGecko API is used
 
-[Data by CoinGecko API](https://www.coingecko.com/en/api). The server uses simple prices for the starter markets and USDC conversion, plus market charts for 24-hour trends. CoinGecko Onchain and public GeckoTerminal provide Solana pool discovery, mint search, token prices, pool reserves, trading volume and hourly pool candles. Jupiter supplies additional price and search coverage if those public endpoints are unavailable. Quotes use Jupiter Swap with no taker specified. No transaction is constructed or submitted by the app.
+[Data by CoinGecko API](https://www.coingecko.com/en/api). The server uses simple prices for the starter markets and USDC conversion, plus market charts for token history. CoinGecko Onchain and public GeckoTerminal provide Solana pool discovery, mint search, token prices, pool reserves, trading volume and hourly or daily pool candles. Jupiter supplies additional price and search coverage if those public endpoints are unavailable. Quotes use Jupiter Swap with no taker specified. No transaction is constructed or submitted by the app.
 
-Market prices refresh about every 65 seconds, wallet reads every two minutes and token charts every five minutes while open. The small charts on Home and Explore show 24-hour market trends where available. Home bars and Compare lines use observations saved in this browser. A gap means more than five minutes passed between observations. Compare draws a solid line for practice and a dashed line for the selected benchmark.
+Market prices refresh about every 65 seconds and wallet reads every two minutes. The small charts on Home and Explore show 24-hour trends. Open a token to inspect **24H**, **7D**, **30D** or **90D** prices. Only the selected range loads and refreshes, every 5, 15, 30 or 60 minutes respectively. Pool charts show closing prices labelled by the start of each interval. New or thinly traded tokens can have shorter histories or gaps.
+
+Choose **24H**, **7D**, **30D** or **All** on Home and Compare portfolio charts. Tap, drag or focus the chart and use arrow keys to inspect recorded times and values. Ranges zoom the available history. Totals and the starting point for returns stay the same.
+
+Home bars and Compare lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Wallet balances require live wallet reads. Compare draws a solid line for practice and a dashed line for the selected benchmark.
 
 ## How Solana is used
 
@@ -89,4 +97,4 @@ Existing saves migrate automatically to IndexedDB. Reload tabs running an older 
 
 ## Current boundaries
 
-Practice trades use a 20-second quote window and omit blockchain fees and post-quote execution changes. Token prices, routes and charts can be unavailable independently. The app cannot move real funds or schedule purchases. There is no server-side account, database or production deployment. Add request quotas before exposing paid API access publicly.
+Practice trades use a 20-second quote window and omit blockchain fees and post-quote execution changes. Token prices, routes and charts can be unavailable independently. The app cannot move real funds or schedule purchases. There is no account service. The [price Worker](tracker/README.md) is deployed separately from Next.js. D1 storage is limited to a shared mint registry and price history. Add request quotas before exposing paid API access publicly.

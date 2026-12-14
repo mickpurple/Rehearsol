@@ -5,6 +5,8 @@ import { hasActivity, marketMints, portfolioValues } from '@/lib/dashboard'
 import { currentPrices } from '@/lib/portfolio'
 import { known, USD, type Token } from '@/lib/tokens'
 import { observeBook, sessionFor, selectedPractice } from '@/lib/portfolios'
+import { trackingMints } from '@/lib/history'
+import { useCheckpointRecovery, useHistory } from './use-history'
 import { useMarket } from './use-market'
 import { tradeWindow } from '@/lib/trades'
 import { useSession } from './use-session'
@@ -18,8 +20,17 @@ export function usePortfolio(
   retry: number,
   tradePage?: number,
 ) {
-  const { ready, storageError, saveError, dismissError, book, localRevision, update, save } =
-    useSession()
+  const {
+    ready,
+    storageError,
+    saveError,
+    dismissError,
+    book: saved,
+    localRevision,
+    update,
+    save,
+  } = useSession()
+  const book = useHistory(saved, retry)
   const current = selectedPractice(book)
   const session = sessionFor(book, current)
   const peers = book.portfolios.filter((p) => p !== current)
@@ -35,7 +46,8 @@ export function usePortfolio(
     Date.now(),
     peers,
   )
-  const market = useMarket(ready, mints, retry)
+  const market = useMarket(ready, mints, retry, trackingMints(saved).join(','))
+  useCheckpointRecovery(saved, retry, market.now, save)
   const { prices, live, refreshing } = market
   const walletStatus = useWalletRefresh(book, retry, update)
   const values = portfolioValues(session, prices, walletStatus)

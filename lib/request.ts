@@ -1,8 +1,10 @@
 // Read prices with GET and send wallet and quote details in a POST body.
-export async function request<T>(url: string, payload?: object): Promise<T> {
+export async function request<T>(url: string, payload?: object, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(18000),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(18000)])
+      : AbortSignal.timeout(18000),
     ...(payload
       ? {
           method: 'POST',

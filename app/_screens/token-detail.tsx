@@ -6,10 +6,9 @@ import { known, USD, type Token } from '@/lib/tokens'
 import { tradeMint } from '@/lib/trades'
 import { TradeList } from '../_components/trade-list'
 import { PositionDetails } from '../_components/performance'
-import { Chart } from '../_components/chart'
+import { TokenChart } from '../_components/chart'
 import { Change, TokenIcon } from '../_components/ui'
 import { Screen, type ScreenProps } from '../_components/screen'
-import { useChart } from '../_hooks/use-market'
 
 export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: Token }) {
   const { prices, session, update } = portfolio
@@ -26,7 +25,6 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
   const walletAmount = session.wallet?.holdings[token.mint]
   const unknown = !known[token.mint] && walletAmount === undefined && !!session.wallet?.omitted
   const multiple = portfolio.peers.length > 0
-  const chart = useChart(token.mint, nav.retry)
 
   async function copyMint() {
     try {
@@ -66,15 +64,7 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           <Change value={price.change} /> past 24 hours
         </div>
       )}
-      {chart && chart.length > 1 ? (
-        <Chart values={chart} label={token.symbol + ' price over the last day'} />
-      ) : chart ? (
-        <button className="nochart" onClick={nav.refresh}>
-          Chart unavailable · Retry
-        </button>
-      ) : (
-        <div className="nochart">Loading chart…</div>
-      )}
+      <TokenChart key={token.mint} mint={token.mint} symbol={token.symbol} retry={nav.retry} />
     </>
   )
 

@@ -283,3 +283,42 @@ test('Groq refusals, truncated replies and invalid explanations fall back locall
   }
   assert.equal(request.mock.callCount(), 4)
 })
+
+test('intent patterns use paired evidence locally, keeping notes and counts out of requests', () => {
+  const entry = {
+    ...buy,
+    intent: { reason: 'dip', note: 'private' },
+    checkpoints: { '1h': { difference: 1 }, '24h': { difference: -1 } },
+  }
+  const result = patternInsight([...Array(5).fill(entry), { ...entry, checkpoints: undefined }])
+  assert.match(result.summary, /5 of 5 buys tagged “Buying a dip” trailed USDC after 24 hours/)
+  assert.match(result.details.join(' '), /5 of 6.*ahead after 1 hour but behind/)
+  assert.deepEqual(result.context, {
+    topic: 'pattern',
+    reason: 'dip',
+    side: 'buy',
+    outcome: 'behind',
+  })
+  assert.deepEqual(parseContext(result.context), result.context)
+  assert.doesNotMatch(JSON.stringify(result), /private/)
+})
+
+test('sales and buys, times and ties remain separate', () => {
+  const marked = { ...buy, checkpoints: { '7d': { difference: 1 } } }
+  const sale = { ...marked, input: buy.output, output: buy.input, intent: { reason: 'reduce' } }
+  const four = Array(4).fill(sale)
+  assert.equal(
+    patternInsight([...four, marked, { ...sale, checkpoints: { '1h': { difference: 1 } } }]),
+    undefined,
+  )
+  const result = patternInsight([...four, sale])
+  assert.match(result.summary, /5 of 5 sales.*ahead of the tokens you sold after 7 days/)
+  assert.equal(result.context.side, 'sell')
+  assert.equal(
+    patternInsight([
+      ...four,
+      ...Array(2).fill({ ...sale, checkpoints: { '7d': { difference: 0 } } }),
+    ]),
+    undefined,
+  )
+})

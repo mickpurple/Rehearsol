@@ -61,3 +61,7 @@ Implemented 2026-12-14. The owner requested a single default portfolio with opti
 ### ADR-010 · Serialize portfolio changes across tabs
 
 Implemented 2026-12-14. Saving entire in-memory snapshots could overwrite another tab’s trades. An [IndexedDB transaction](../lib/book-store.ts) reads the latest collection, applies a synchronous change and commits the result before acknowledging it. Notifications trigger reads only. This keeps practice local and requires browser storage. A single record simplifies atomic updates across portfolios at the cost of rewriting the collection on each change.
+
+### ADR-011 · Collect shared prices and reconstruct practice charts locally
+
+Implemented 2026-12-14. The owner chose Cloudflare Workers and D1 for frequent collection at low cost. Batching mints across portfolios limits provider calls and avoids storing user balances. The browser can reconstruct past values only where both observed prices and retained fills support them. This adds a separate deployment and cannot recover earlier unobserved prices or wallet transfers.

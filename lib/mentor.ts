@@ -71,8 +71,8 @@ export const lessons = {
     'What would help you decide whether your original idea held up?',
   ],
   pattern: [
-    'This is a small sample of your own practice buys. Missed observations are excluded and the pattern cannot predict future results.',
-    'What did you notice about these entries when you made them?',
+    'Several practice trades can reflect the same market move. This pattern can’t tell you what will happen next.',
+    'How does the comparison fit what you wanted from those trades?',
   ],
 } as const
 

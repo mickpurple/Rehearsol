@@ -62,7 +62,7 @@ export const horizons = [
 export type Horizon = (typeof horizons)[number]['label']
 export const grace = 5 * 60_000
 
-// Take the first observation within five minutes. Never reconstruct a missed checkpoint.
+// Foreground marks must arrive while the five-minute window is open.
 export function dueCheckpoint(trade: Trade, now: number) {
   if (!trade.filledAt) return
   const age = now - trade.filledAt

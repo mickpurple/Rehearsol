@@ -128,8 +128,9 @@ export function TradeDetails({ nav, portfolio, trade, token }: Props) {
                 </div>
               </div>
               <p className="note">
-                The app checks this trade after 1 hour, 24 hours and 7 days. Only checks with fresh
-                prices while the app is open appear here.
+                The app checks this trade after 1 hour, 24 hours and 7 days. Both prices must be
+                observed within five minutes of each check. Shared prices can fill missed checks
+                when you return.
               </p>
             </details>
           )}

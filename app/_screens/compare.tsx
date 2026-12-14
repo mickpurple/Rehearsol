@@ -38,7 +38,12 @@ export function Compare({ nav, portfolio }: ScreenProps) {
         <ComparisonPicker nav={nav} portfolio={portfolio} peer={peer} />
       )}
       {peer ? (
-        <PeerDifference report={report} peer={peer} />
+        <PeerDifference
+          now={portfolio.now}
+          name={portfolio.current.name}
+          report={report}
+          peer={peer}
+        />
       ) : (
         view !== 'Trades' && <Difference nav={nav} portfolio={portfolio} />
       )}
@@ -89,9 +94,12 @@ function Difference({ nav, portfolio }: ScreenProps) {
       </div>
       {paired.length >= 2 && (
         <Chart
+          now={portfolio.now}
+          names={['Practice', wallet ? 'Wallet' : 'If held']}
           values={paired.map((point) => point.practice)}
           other={paired.map((point) => point[key]!)}
           times={paired.map((point) => point.time)}
+          steps={paired.map((point) => point.step)}
           label={wallet ? 'Practice and wallet observations' : 'Practice and unchanged holdings'}
         />
       )}

@@ -1,10 +1,10 @@
 // Price updates normally arrive every 65 seconds. Leave a break after five minutes.
-const gap = 5 * 60_000
+export const gap = 5 * 60_000
 
 type Position = { index: number; x: number }
 
 // Both portfolios must use the same clock, even when updates arrive unevenly.
-export function timeline(times: number[]) {
+export function timeline(times: number[], steps?: (number | undefined)[], tolerance = gap) {
   const segments: Position[][] = []
   // If the device clock moves backwards, keep observations in recording order.
   const elapsed = [0]
@@ -12,7 +12,9 @@ export function timeline(times: number[]) {
     elapsed.push(elapsed[i - 1] + Math.max(0, times[i] - times[i - 1]))
   const duration = elapsed.at(-1)!
   for (let index = 0; index < times.length; index++) {
-    if (index === 0 || times[index] - times[index - 1] > gap) segments.push([])
+    // Allow for the expected interval of archived samples and token charts.
+    const step = Math.max(steps?.[index] ?? 0, steps?.[index - 1] ?? 0)
+    if (index === 0 || times[index] - times[index - 1] > step + tolerance) segments.push([])
     const x = duration > 0 ? elapsed[index] / duration : index / Math.max(1, times.length - 1)
     segments.at(-1)!.push({ index, x })
   }
@@ -38,4 +40,31 @@ export function timelineBars(values: number[], segments: Position[][], count: nu
     }
   }
   return bars
+}
+
+const day = 86_400_000
+export const ranges = { '24H': day, '7D': 7 * day, '30D': 30 * day, All: Infinity }
+export type Range = keyof typeof ranges
+
+// One index list keeps both sides and their archive intervals aligned.
+export function rangeIndices(times: number[], range: Range, now: number) {
+  return times.flatMap((time, i) => (time >= now - ranges[range] ? [i] : []))
+}
+
+// Snap to an observation in the segment under the pointer. Leave the
+// middle of a gap empty, with a small hit area for isolated points.
+export function inspectPoint(segments: Position[][], x: number) {
+  let closest: Position | undefined
+  let distance = Infinity
+  for (const segment of segments) {
+    if (x < segment[0].x - 0.035 || x > segment.at(-1)!.x + 0.035) continue
+    for (const point of segment) {
+      const delta = Math.abs(point.x - x)
+      if (delta <= distance) {
+        closest = point
+        distance = delta
+      }
+    }
+  }
+  return closest?.index
 }

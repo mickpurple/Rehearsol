@@ -37,7 +37,7 @@ export function applyQuote(balances: Holdings, q: Quote, now: number): Holdings 
   else next[q.input] = left
   return next
 }
-export type Tick = { time: number; practice: number; held?: number; wallet?: number }
+export type Tick = { time: number; practice: number; held?: number; wallet?: number; step?: number }
 
 // Keep the first observation when trimming old points.
 export function sample(ticks: Tick[], point: Tick, paired = false) {

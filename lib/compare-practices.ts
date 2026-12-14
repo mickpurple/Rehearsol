@@ -23,16 +23,17 @@ export function comparePractices(a: Practice, b: Practice, prices: Prices, now: 
   if (left.missing || right.missing || !left.total || !right.total) return
 
   const other = new Map(b.ticks.map((tick) => [tick.time, tick.practice]))
-  const paired = a.ticks.flatMap(({ time, practice }) => {
+  const paired = a.ticks.flatMap(({ time, practice, step }) => {
     const peer = other.get(time)
-    return peer !== undefined && peer > 0 && practice > 0 ? [{ time, practice, peer }] : []
+    return peer !== undefined && peer > 0 && practice > 0 ? [{ time, practice, peer, step }] : []
   })
   const first = paired[0]
   const last = paired.at(-1)
   // Avoid mixing a post-trade balance with a pre-trade chart.
   if (!first || last?.practice !== left.total || last.peer !== right.total) return
-  const points = paired.map(({ time, practice, peer }) => ({
+  const points = paired.map(({ time, practice, peer, step }) => ({
     time,
+    step,
     left: (practice - first.practice) / first.practice,
     right: (peer - first.peer) / first.peer,
   }))

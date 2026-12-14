@@ -2,7 +2,7 @@ import type { PracticeComparison } from './compare-practices.ts'
 import type { analyze } from './analysis.ts'
 import { dailyMove, marketRisks } from './discovery.ts'
 import { money, number, signedMoney } from './format.ts'
-import { share, type Reason } from './journal.ts'
+import { share, reasons, type Reason, type Horizon } from './journal.ts'
 import type { Insight, Topic, MentorContext } from './mentor.ts'
 import { currentPrices } from './portfolio.ts'
 import type { Session } from './session.ts'
@@ -203,22 +203,101 @@ export function tradeInsight(trade: Trade, difference: number, symbol: string): 
   }
 }
 
-// Only compare like-for-like observation windows. Never count missing prices as losses.
-export function patternInsight(trades: Trade[]): Insight | undefined {
-  const buys = trades.filter((t) => t.input === USD && t.entry?.change != null)
-  const rising = buys.filter((t) => t.entry!.change! >= dailyMove)
-  const marked = rising.filter((t) => t.checkpoints?.['24h'])
-  if (marked.length >= 5) {
-    const behind = marked.filter((t) => t.checkpoints!['24h']!.difference <= -0.005).length
+const periods = { '1h': '1 hour', '24h': '24 hours', '7d': '7 days' } as const
+
+// Require five observations of the same side and horizon, and a clear majority.
+// Even results count toward the denominator. Missing observations never do.
+function outcomePattern(
+  group: Trade[],
+  side: 'buy' | 'sell',
+  reason?: Reason,
+  rising = false,
+): Insight | undefined {
+  if (group.length < 5) return
+  const noun = side === 'buy' ? 'buys' : 'sales'
+  const description = reason
+    ? noun + ' tagged “' + reasons[reason] + '”'
+    : rising
+      ? 'buys after a sharp rise'
+      : noun
+  const benchmark = side === 'buy' ? 'USDC' : 'the tokens you sold'
+  const difference = (trade: Trade, label: Horizon) => trade.checkpoints?.[label]?.difference
+  const order: Horizon[] = reason === 'hold' ? ['7d', '24h', '1h'] : ['24h', '7d', '1h']
+  for (const label of order) {
+    const marked = group.filter((t) => Number.isFinite(difference(t, label)))
+    if (marked.length < 5) continue
+    const behind = marked.filter((t) => difference(t, label)! <= -0.005).length
+    const ahead = marked.filter((t) => difference(t, label)! >= 0.005).length
+    const count = Math.max(behind, ahead)
+    if (count < marked.length * 0.7) continue
+    const details = [
+      marked.length +
+        ' of ' +
+        group.length +
+        ' matching trades had a ' +
+        label +
+        ' check. Each compares the original amounts, ignoring later trades.',
+    ]
+    // Look for an early lead that faded on those same trades.
+    if (label !== '1h' && behind > ahead) {
+      const paired = marked.filter((t) => Number.isFinite(difference(t, '1h')))
+      const reversed = paired.filter(
+        (t) => difference(t, '1h')! >= 0.005 && difference(t, label)! <= -0.005,
+      )
+      if (paired.length >= 5 && reversed.length >= paired.length * 0.7)
+        details.push(
+          'Of the ' +
+            paired.length +
+            ' with both checks, ' +
+            reversed.length +
+            ' were ahead after 1 hour but behind after ' +
+            periods[label] +
+            '. How early did you judge the result?',
+        )
+    }
+    if (rising) details.push('The token had risen at least 20% in a day before each buy.')
+    if (side === 'sell')
+      details.push('A sale can meet your goal even if keeping the tokens was worth more later.')
     return {
       summary:
-        behind + ' of ' + marked.length + ' buys after a sharp rise trailed USDC after 24 hours.',
-      context: { topic: 'pattern', side: 'buy' },
-      details: [
-        'Includes buys after a rise of at least 20% in a day with a recorded 24h comparison.',
-      ],
+        count +
+        ' of ' +
+        marked.length +
+        ' ' +
+        description +
+        (behind > ahead ? ' trailed ' : ' were ahead of ') +
+        benchmark +
+        ' after ' +
+        periods[label] +
+        '.',
+      context: { topic: 'pattern', side, reason, outcome: behind > ahead ? 'behind' : 'ahead' },
+      details,
     }
   }
+}
+
+export function patternInsight(trades: Trade[]): Insight | undefined {
+  const purchases = trades.filter((t) => t.input === USD)
+  const sales = trades.filter((t) => t.output === USD)
+  const buys = purchases.filter((t) => t.entry?.change != null)
+  const rising = buys.filter((t) => t.entry!.change! >= dailyMove)
+
+  // Prefer a stated goal to a guess about motivation. Never inspect private notes.
+  const intents = new Set(trades.map((t) => t.intent?.reason))
+  for (const reason of intents) {
+    if (!reason || !Object.hasOwn(reasons, reason)) continue
+    const matches = (t: Trade) => t.intent?.reason === reason
+    const pattern =
+      outcomePattern(purchases.filter(matches), 'buy', reason) ??
+      outcomePattern(sales.filter(matches), 'sell', reason)
+    if (pattern) return pattern
+  }
+
+  const pattern =
+    outcomePattern(rising, 'buy', undefined, true) ??
+    outcomePattern(purchases, 'buy') ??
+    outcomePattern(sales, 'sell')
+  if (pattern) return pattern
   if (buys.length >= 5 && rising.length >= 3 && rising.length >= buys.length / 2) {
     return {
       summary:

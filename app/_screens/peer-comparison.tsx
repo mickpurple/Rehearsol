@@ -28,7 +28,12 @@ export function ComparisonPicker({ nav, portfolio, peer }: ScreenProps & { peer?
   )
 }
 
-export function PeerDifference({ report, peer }: ReportProps & { peer: Practice }) {
+export function PeerDifference({
+  report,
+  peer,
+  now,
+  name,
+}: ReportProps & { peer: Practice; now: number; name: string }) {
   if (!report || report.points.length < 2) return null
   const { delta, points } = report
   const even = Math.abs(delta) < 0.00005
@@ -47,10 +52,14 @@ export function PeerDifference({ report, peer }: ReportProps & { peer: Practice 
             peer.name}
       </div>
       <Chart
+        now={now}
+        names={[name, peer.name]}
+        returns
         label="Practice returns over the same period"
         values={points.map((p) => 1 + p.left)}
         other={points.map((p) => 1 + p.right)}
         times={points.map((p) => p.time)}
+        steps={points.map((p) => p.step)}
       />
     </div>
   )

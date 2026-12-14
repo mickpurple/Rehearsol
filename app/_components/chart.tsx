@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { date, time } from '@/lib/format'
+import { date, time, money, percent } from '@/lib/format'
 import { chartSamples } from '@/lib/portfolio'
-import { timeline, timelineBars } from '@/lib/timeline'
-import { useChart } from '../_hooks/use-market'
+import {
+  timeline,
+  timelineBars,
+  ranges,
+  rangeIndices,
+  inspectPoint,
+  type Range,
+} from '@/lib/timeline'
+import { tokenRanges, type TokenRange } from '@/lib/token-chart'
+import { useChart, useTokenChart } from '../_hooks/use-market'
 
 // Keep a flat price flat and avoid magnifying very small changes.
 function scale(values: number[], top: number, bottom: number) {
@@ -44,28 +52,134 @@ export function Sparkline({ mint, retry }: { mint: string; retry: number }) {
 }
 
 // A short practice session can have both observations on the same day.
-function axisLabels(times?: number[]) {
-  if (!times) return ['24h ago', 'Now']
+function axisLabels(times: number[]) {
   const first = times[0]
   const last = times.at(-1)!
   if (date(first) !== date(last)) return [date(first), date(last)]
   return [time(first), time(first) === time(last) ? 'Latest' : time(last)]
 }
 
-export function Chart({
+type ChartProps = {
+  values: number[]
+  other?: number[]
+  label: string
+  times: number[]
+  steps?: (number | undefined)[]
+  names: string[]
+  price?: boolean
+  candle?: 'hour' | 'day'
+  returns?: boolean
+  now: number
+}
+
+export function Chart(props: ChartProps) {
+  const [range, setRange] = useState<Range>('All')
+  const { times, values, other, steps, now } = props
+  const indices = rangeIndices(times, range, now)
+  return (
+    <>
+      <figure>
+        {indices.length ? (
+          <Plot
+            key={range + props.label}
+            {...props}
+            times={indices.map((i) => times[i])}
+            values={indices.map((i) => values[i])}
+            other={other && indices.map((i) => other[i])}
+            steps={indices.map((i) => steps?.[i])}
+          />
+        ) : (
+          <p className="nochart">No observations in this range</p>
+        )}
+      </figure>
+      <RangeButtons options={Object.keys(ranges) as Range[]} range={range} select={setRange} />
+    </>
+  )
+}
+
+function RangeButtons<T extends string>({
+  options,
+  range,
+  select,
+}: {
+  options: T[]
+  range: T
+  select: (value: T) => void
+}) {
+  return (
+    <div className="chartRanges" role="group" aria-label="Chart range">
+      {options.map((item) => (
+        <button key={item} aria-pressed={range === item} onClick={() => select(item)}>
+          {item}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function TokenChart({
+  mint,
+  symbol,
+  retry,
+}: {
+  mint: string
+  symbol: string
+  retry: number
+}) {
+  const [range, setRange] = useState<TokenRange>('24H')
+  const [attempt, setAttempt] = useState(0)
+  const series = useTokenChart(mint, range, retry + attempt)
+  return (
+    <>
+      <figure>
+        {series === undefined ? (
+          <div className="nochart" role="status">
+            Loading chart…
+          </div>
+        ) : !series ? (
+          <button className="nochart" onClick={() => setAttempt((n) => n + 1)}>
+            Chart unavailable · Retry
+          </button>
+        ) : !series.points.length ? (
+          <p className="nochart">No prices in this range</p>
+        ) : (
+          <Plot
+            key={range}
+            label={symbol + ' price · ' + range}
+            names={[symbol]}
+            price
+            candle={series.candle}
+            times={series.points.map(([time]) => time)}
+            values={series.points.map(([, usd]) => usd)}
+            steps={series.points.map(() => series.step)}
+          />
+        )}
+      </figure>
+      <RangeButtons
+        options={Object.keys(tokenRanges) as TokenRange[]}
+        range={range}
+        select={setRange}
+      />
+    </>
+  )
+}
+
+function Plot({
   values,
   other,
   label,
   times,
-}: {
-  values: number[]
-  other?: number[]
-  label: string
-  times?: number[]
-}) {
+  steps,
+  names,
+  returns,
+  price,
+  candle,
+}: Omit<ChartProps, 'now'>) {
+  const [cursor, setCursor] = useState<number | null>()
   const [start, end] = axisLabels(times)
-  const segments = times ? timeline(times) : []
-  const bars = other ? [] : times ? timelineBars(values, segments, 34) : chartSamples(values, 34)
+  // A missing five-minute price should leave a break even on the shortest range.
+  const segments = timeline(times, steps, price ? 90_000 : undefined)
+  const bars = other ? [] : timelineBars(values, segments, 34)
   // Both comparison lines share the same scale. Single series use rounded bars.
   const y = scale(other ? [...values, ...other] : values, 5, other ? 77 : 62)
   function line(data: number[], series: string) {
@@ -88,39 +202,134 @@ export function Chart({
       </g>
     )
   }
+  const last = values.length - 1
+  // An archive response or a rolling range can shift every index.
+  const selected = cursor != null ? times.indexOf(cursor) : -1
+  const index = selected < 0 ? last : selected
+  const display = (value: number) => (returns ? percent(value - 1, 1) : money(value, price))
+  const period = candle === 'hour' ? 'Hour starting ' : candle === 'day' ? 'Day starting ' : ''
+  const stamp =
+    period +
+    new Date(times[index]).toLocaleString([], {
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    })
+  const reading = [names[0] + (candle ? ' close ' : ' ') + display(values[index])]
+  if (other) reading.push(names[1] + ' ' + display(other[index]))
+  function inspect(event: React.PointerEvent<HTMLDivElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect()
+    const position = inspectPoint(segments, (event.clientX - left) / width)
+    setCursor(position === undefined ? null : times[position])
+  }
+  const point = selected >= 0 ? segments.flat().find((p) => p.index === index) : undefined
   return (
-    <figure>
-      <svg
-        className="chart"
-        viewBox="0 0 346 84"
-        aria-label={segments.length > 1 ? label + '. Some periods have no recorded values.' : label}
-        role="img"
-        preserveAspectRatio="none"
-      >
-        {other ? (
-          <>
-            {line(other, 'watchLine')}
-            {line(values, 'practiceLine')}
-          </>
-        ) : (
-          bars.map((value, i) =>
-            value === null ? null : (
-              <rect
-                key={i}
-                x={i * 10.25}
-                y={y(value)}
-                width={i === 33 ? 7.5 : 6.5}
-                height={84 - y(value)}
-                rx="3.25"
+    <>
+      <div className="chartPlot">
+        <svg
+          className="chart"
+          viewBox="0 0 346 84"
+          aria-label={
+            segments.length > 1 ? label + '. Some periods have no recorded values.' : label
+          }
+          role="img"
+          preserveAspectRatio="none"
+        >
+          {other ? (
+            <>
+              {line(other, 'watchLine')}
+              {line(values, 'practiceLine')}
+            </>
+          ) : (
+            bars.map((value, i) =>
+              value === null ? null : (
+                <rect
+                  key={i}
+                  x={i * 10.25}
+                  y={y(value)}
+                  width={i === 33 ? 7.5 : 6.5}
+                  height={84 - y(value)}
+                  rx="3.25"
+                />
+              ),
+            )
+          )}
+          {point && (
+            <g>
+              <line
+                x1={4 + 338 * point.x}
+                x2={4 + 338 * point.x}
+                y1="0"
+                y2="84"
+                stroke="currentColor"
+                strokeDasharray="3 2"
               />
-            ),
-          )
-        )}
-      </svg>
+              <circle cx={4 + 338 * point.x} cy={y(values[index])} r="3.5" />
+              {other && (
+                <g className="watchLine">
+                  <circle cx={4 + 338 * point.x} cy={y(other[index])} r="3.5" />
+                </g>
+              )}
+            </g>
+          )}
+        </svg>
+        <div
+          className="chartCursor"
+          role="slider"
+          tabIndex={0}
+          aria-label={'Inspect ' + label}
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={index}
+          aria-valuetext={cursor === null ? 'No observation here' : [stamp, ...reading].join(', ')}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId)
+            inspect(event)
+          }}
+          onPointerMove={inspect}
+          onPointerLeave={(event) => {
+            if (event.pointerType === 'mouse' && !event.currentTarget.matches(':focus-visible'))
+              setCursor(undefined)
+          }}
+          onPointerCancel={() => setCursor(undefined)}
+          onFocus={(event) => {
+            if (event.currentTarget.matches(':focus-visible')) setCursor(times[index])
+          }}
+          onBlur={() => setCursor(undefined)}
+          onKeyDown={(event) => {
+            const move: Record<string, number> = {
+              ArrowLeft: index - 1,
+              ArrowDown: index - 1,
+              ArrowRight: index + 1,
+              ArrowUp: index + 1,
+              Home: 0,
+              End: last,
+            }
+            if (event.key === 'Escape') setCursor(undefined)
+            else if (Object.hasOwn(move, event.key)) {
+              event.preventDefault()
+              setCursor(times[Math.max(0, Math.min(last, move[event.key]))])
+            }
+          }}
+        />
+      </div>
       <figcaption>
-        <span>{start}</span>
-        <span>{end}</span>
+        {cursor === null ? (
+          <span>No observation here</span>
+        ) : point || !last ? (
+          <span className="chartReading">
+            <span>{stamp}</span>
+            {reading.map((text, i) => (
+              <b key={i}>{text}</b>
+            ))}
+          </span>
+        ) : (
+          <>
+            <span>{start}</span>
+            {segments.length > 1 && <small>Gaps in data</small>}
+            <span>{end}</span>
+          </>
+        )}
       </figcaption>
-    </figure>
+    </>
   )
 }
