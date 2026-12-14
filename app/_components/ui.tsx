@@ -133,14 +133,16 @@ export function TokenIcon({ token }: { token: Token }) {
   )
 }
 
-export function Balance({ value }: { value: number }) {
-  const [whole, cents] = money(value).split('.')
+export function Balance({ value, signed = false }: { value: number; signed?: boolean }) {
+  const sign = signed && Math.abs(value) >= 0.005 ? (value < 0 ? '−' : '+') : ''
+  const [whole, cents] = money(Math.abs(value)).split('.')
   const dollars = whole.slice(1)
   // Long balances need a smaller display size to keep the cents on one line.
-  const size = dollars.length > 10 ? 'compact' : dollars.length >= 8 ? 'small' : undefined
+  const length = dollars.length + sign.length
+  const size = length > 10 ? 'compact' : length >= 8 ? 'small' : undefined
   return (
     <span className="balance" data-size={size}>
-      <span className="currency">$</span>
+      <span className="currency">{sign}$</span>
       {dollars}
       <span className="cents">.{cents}</span>
     </span>

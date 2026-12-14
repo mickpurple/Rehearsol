@@ -6,24 +6,19 @@ import { NavigationBar, type ScreenProps } from './_components/screen'
 import { Dialogs } from './_dialogs/dialogs'
 import { useNavigation } from './_hooks/use-navigation'
 import { usePortfolio } from './_hooks/use-portfolio'
-import { Compare } from './_screens/compare'
+import { Review } from './_screens/review'
 import { Explore } from './_screens/explore'
 import { Home } from './_screens/home'
 import { TokenDetail } from './_screens/token-detail'
 import { Brand } from './_components/ui'
 
-const screens = { Home, Explore, Compare }
+const screens = { Home, Explore, Review }
 
 export default function Page() {
   const nav = useNavigation()
   const { notice } = nav
   const selected = nav.modal && 'token' in nav.modal ? nav.modal.token : nav.detail
-  const portfolio = usePortfolio(
-    selected,
-    nav.discovery,
-    nav.retry,
-    nav.tab === 'Compare' && nav.comparison === 'Trades' ? nav.tradePage : undefined,
-  )
+  const portfolio = usePortfolio(selected, nav.discovery, nav.retry, nav.tradePage)
 
   const { dismissError } = portfolio
   useEffect(() => dismissError(), [nav.modal, dismissError])
@@ -45,7 +40,7 @@ export default function Page() {
   return (
     <main
       className={
-        nav.tab === 'Compare' && !nav.detail ? 'dual' : nav.real && !nav.detail ? 'real' : ''
+        nav.tab === 'Review' && !nav.detail ? 'dual' : nav.real && !nav.detail ? 'real' : ''
       }
     >
       <ActiveScreen nav={nav} portfolio={portfolio} />

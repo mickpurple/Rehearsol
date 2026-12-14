@@ -2,13 +2,9 @@
 
 Practice Solana trades with live quotes, then compare each decision with holding. Start with a virtual budget or make a practice copy of a public wallet.
 
-<img src="docs/home.png" width="30%" alt="Practice portfolio and insight"> <img src="docs/explore.png" width="30%" alt="Solana token discovery"> <img src="docs/quote.png" width="30%" alt="Jupiter practice buy review">
+<img src="docs/review-holding.png" width="30%" alt="Review compared with holding"> <img src="docs/review-wallet.png" width="30%" alt="Practice compared with a linked wallet"> <img src="docs/review-portfolios.png" width="30%" alt="Returns of two practice portfolios">
 
-<img src="docs/compare.png" width="30%" alt="Practice compared with holding"> <img src="docs/trades.png" width="30%" alt="Practice trade history"> <img src="docs/trade.png" width="30%" alt="One sale compared with keeping SOL">
-
-<img src="docs/portfolios.png" width="30%" alt="Portfolio switcher"> <img src="docs/token-holdings.png" width="30%" alt="Practice and watch-only token holdings"> <img src="docs/portfolio-comparison.png" width="30%" alt="Two practice portfolios over a shared observation period">
-
-These screenshots show the local app with simulated market prices and a sample quote.
+These Review screenshots use simulated prices, holdings and trades.
 
 See the [architecture guide](docs/architecture.md) for the module map, how a trade reaches the chart, and suggested improvements.
 
@@ -45,10 +41,10 @@ Run `npm test` for portfolio and session checks, `npm run check` for types, and 
 1. The default $1,000 budget converts once to virtual USDC at the current rate. Use **Edit balance** on Home or open **Settings → Manage portfolios** to reset a specific portfolio.
 2. Choose **Practice trade** and select SOL. Optionally expand [Add trade intent](docs/intent.png) to pick a reason or add a private note before reviewing the quote. Confirm the virtual buy. Open the position to sell part of it. Tap **Profit & loss** on Home to see portfolio weights, realized gains from sales and unrealized changes on open positions. Tap a row for its average cost.
 3. In **Explore**, search by name, symbol or Solana mint. **New** shows tokens in recently created pools. A token can predate its pool. Sort by price change, volume or liquidity. Tap the star on a token page to save it to **Watchlist** for later trades.
-4. Open **Compare → Portfolio** to see what changed. Tap the **If held** balance card to inspect your starting quantities. Under **Trades**, open a buy or sale to see both sides at current prices. The history icon also opens Trades.
-5. Open **Practice balance → Watch a wallet**. Paste a public Solana address or use Phantom. **Copy to practice** creates a separate portfolio from supported balances. Open **Compare → Wallet** to track the difference.
+4. Open **Review**. Tap the **If held** row to inspect your starting quantities. Open a recent trade under **Your decisions** or tap **See all** for the full list. The history icon also opens Trades.
+5. Open **Practice balance → Watch a wallet**. Paste a public Solana address or use Phantom. **Copy to practice** creates a separate portfolio from supported balances. Open **Review** on the copy to see **My wallet** by default.
 6. To try another idea, tap the balance label on Home and choose **Create portfolio**. Switch from the same menu. Explore and token pages trade in your last active practice portfolio, even when opened from the watched wallet. With multiple portfolios you can change the destination before reviewing a quote.
-7. Open **Compare → Portfolio** and tap the **If held** selector above the chart to choose a second portfolio. Use **Settings → Manage portfolios** to rename, reset or delete a portfolio. At least one practice portfolio remains.
+7. Open **Review → Portfolio** to choose a second portfolio without changing where you trade. Use **Settings → Manage portfolios** to rename, reset or delete a portfolio. At least one practice portfolio remains.
 
 ## Practice mentor
 
@@ -58,16 +54,16 @@ Expanding a card can send the topic, trade side, selected reason category and re
 
 New trades save entry conditions in this browser. The app compares both sides after 1 hour, 24 hours and 7 days. When you return, it can recover missing checks from shared observations, even after a sale. Both prices must be available in the same snapshot within five minutes starting at the target. Gaps in collection and reduced detail after seven days can leave checks missing. Each portfolio has its own journal. Resetting or deleting a portfolio clears its journal.
 
-Compare → Trades looks for repeated outcomes among at least five buys or five sales at the same checkpoint. It can group trades by your chosen reason and flag early leads that faded. Missing checks are excluded.
+The trade history under **Review → See all** looks for repeated outcomes among at least five buys or five sales at the same checkpoint. It can group trades by your chosen reason and flag early leads that faded. Missing checks are excluded.
 
 ## Reading results
 
 Practice P&L uses weighted average cost in USD. Copied assets start at their value when copied. Older sessions without cost records start their breakdown at the first fully priced snapshot. The original balance change stays on Home.
 
-- **Portfolio** compares practice with keeping the starting quantities at today’s prices. The headline percentage uses the value of those unchanged holdings today. The two cards show changes since the start.
-- **Two practice portfolios** use percentage returns from the earliest saved observation they share. The gap is in percentage points. The mentor can highlight different token weights or the largest observed fall from a prior high over that period.
+- **If held** shows the dollar difference between practice and keeping your starting quantities at today’s prices. Tap either balance to inspect holdings.
+- **Portfolio** compares two practice portfolios using percentage returns from their earliest shared observation. The gap is in percentage points. The mentor can highlight different token weights or the largest observed fall from a prior high over that period.
 - **Trades** compares what you received with what you gave up. For example, if you sold 1 SOL for 120 USDC and those amounts are worth $130 and $120 today, the sale is $10 behind holding. Each comparison ignores later trades. Use **Profit & loss** for the combined result.
-- **Wallet** compares practice with the current watched balance, including later deposits and withdrawals.
+- **My wallet** shows the dollar difference between practice and the current watched balance, including later deposits and withdrawals.
 
 Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000, price moves of at least 20% in either direction and missing data. These are app thresholds. They cannot establish token legitimacy or guarantee a swap route. Check the mint before comparing tokens with similar names.
 
@@ -77,9 +73,9 @@ Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000,
 
 Market prices refresh about every 65 seconds and wallet reads every two minutes. The small charts on Home and Explore show 24-hour trends. Open a token to inspect **24H**, **7D**, **30D** or **90D** prices. Only the selected range loads and refreshes, every 5, 15, 30 or 60 minutes respectively. Pool charts show closing prices labelled by the start of each interval. New or thinly traded tokens can have shorter histories or gaps.
 
-Choose **24H**, **7D**, **30D** or **All** on Home and Compare portfolio charts. Tap, drag or focus the chart and use arrow keys to inspect recorded times and values. Ranges zoom the available history. Totals and the starting point for returns stay the same.
+Choose **24H**, **7D**, **30D** or **All** on Home and Review charts. Tap, drag or focus the chart and use arrow keys to inspect recorded times and values. Ranges zoom the available history. Totals and the starting point for returns stay the same.
 
-Home bars and Compare lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Wallet balances require live wallet reads. Compare draws a solid line for practice and a dashed line for the selected benchmark.
+Home bars and Review lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
 
 ## How Solana is used
 

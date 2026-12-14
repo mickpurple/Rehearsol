@@ -161,7 +161,40 @@
   margin-top: 6px;
 }
 .dual figure {
+  position: relative;
   margin-top: 12px;
+}
+/* Keep buttons stationary when inspection ends during a tap. */
+.dual figcaption {
+  min-height: 1.4em;
+}
+.dual .chartReading {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  inset-inline: 0;
+  border-radius: 15px;
+  padding: 10px 12px;
+  background: white;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.dual .chartReading span {
+  width: 100%;
+}
+.dual :is(.reviewChart, .peerChart):has(.chartReading) :is(.balance, .intro) {
+  visibility: hidden;
+}
+.dual .hero header {
+  margin-bottom: 17px;
+}
+.dual .hero:has(.titleRow) {
+  margin-bottom: 12px;
+}
+.dual .body {
+  gap: 10px;
+}
+.dual .chartRanges {
+  margin-top: 4px;
 }
 .chart polyline {
   stroke-width: 2;
@@ -177,43 +210,6 @@
 }
 .watchLine polyline {
   stroke-dasharray: 6 5;
-}
-.totals {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.totals button {
-  display: block;
-  text-align: left;
-  padding: 14px;
-  color: #494651;
-  background: var(--white);
-  box-shadow: var(--shadow);
-  border-radius: 18px;
-  font-size: 14px;
-  font-weight: 430;
-}
-.totals button::before {
-  content: '';
-  display: inline-block;
-  width: 20px;
-  margin: 0 7px 4px 0;
-  border-top: 2px solid var(--ink);
-}
-.totals button:last-child::before {
-  border-top: 2px dashed #226953;
-}
-.totals b {
-  display: block;
-  margin-top: 6px;
-  font-size: 20px;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-.totals small {
-  margin-top: 3px;
-  overflow-wrap: anywhere;
 }
 .resultHead {
   display: flex;
@@ -241,12 +237,6 @@ dialog .results .summary + .summary {
     gap: 9px;
     padding: 16px 12px;
   }
-  .totals button {
-    padding: 12px 9px;
-  }
-  .totals b {
-    font-size: 17px;
-  }
 }
 
 .mode > span {
@@ -273,86 +263,84 @@ dialog .results .summary + .summary {
   overflow-wrap: anywhere;
 }
 
-/* Only shown when there is a second practice portfolio. */
-.comparePick {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.reviewTitle .title {
+  flex: none;
+  margin-right: auto;
+}
+.reviewTitle .privacy {
+  flex: none;
+}
+.reviewOptions {
   margin-top: 12px;
+  margin-bottom: 12px;
 }
-.comparePick button {
-  min-height: 40px;
-  padding: 7px 10px;
-  border-radius: 15px;
-  font-size: 14px;
-  background: var(--white);
-  box-shadow: var(--shadow);
-  gap: 5px;
-}
-.comparePick button:not(:only-child) {
+.reviewOptions button {
   flex: 1;
+  min-height: 38px;
+  gap: 3px;
 }
-.comparePick button span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.comparePick svg.lucide {
+.reviewOptions svg.lucide,
+.reviewTotals svg.lucide {
   width: 16px;
+  height: 16px;
+}
+.dual .chartRanges button[aria-pressed='true'] {
+  color: var(--accent-ink);
+  font-weight: 600;
+  background: var(--lilac);
+  box-shadow: none;
 }
 .peerChart .intro {
   overflow-wrap: anywhere;
+}
+.points {
+  font-size: 0.5em;
+  letter-spacing: -0.02em;
 }
 .peerChart .watchLine {
   color: var(--accent-ink);
   --marker: #b99afb;
 }
-.totals button {
-  overflow-wrap: anywhere;
+.reviewTotals .row {
+  gap: 9px;
+  color: var(--muted);
+  font-weight: 430;
+  min-height: 48px;
 }
-.peerTotals button {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  justify-content: flex-start;
-  gap: 0;
+.reviewTotals .row::before {
+  content: '';
+  width: 20px;
+  flex: none;
+  border-top: 2px solid var(--ink);
 }
-.peerTotals button::before {
-  margin: 4px 0 7px;
+.reviewTotals .row:last-child::before {
+  border-top: 2px dashed #226953;
 }
-.peerTotals b {
-  margin-top: auto;
-  padding-top: 6px;
-}
-.peerTotals button:last-child::before {
+.reviewTotals[data-peer='true'] .row:last-child::before {
   border-color: var(--accent-ink);
 }
-.weights {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr)) 14px;
-  gap: 5px;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-  text-align: right;
+.reviewTotals .row span {
+  flex: 1;
+  min-width: 0;
 }
-.caption.weights {
-  padding-inline: 14px;
-  margin: 0;
+.reviewTotals .row b {
+  font-size: 17px;
+  color: var(--ink);
+  font-weight: 590;
+}
+.reviewNote {
   font-size: 13px;
+  margin: -4px 3px 0;
 }
-.weights > span:first-child {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  text-align: left;
-}
-.weights .coin {
-  height: 32px;
-  width: 32px;
-}
-.weights > b {
-  max-width: none;
-}
-.weights > svg.lucide {
-  width: 16px;
+@media (max-width: 359px) {
+  .reviewOptions button {
+    font-size: 13px;
+  }
+  .reviewTotals .row {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .reviewTotals .row b {
+    font-size: 15px;
+  }
 }

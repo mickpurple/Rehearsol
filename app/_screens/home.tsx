@@ -17,6 +17,13 @@ export function Home({ nav, portfolio }: ScreenProps) {
   const holdings = nav.real ? (wallet?.holdings ?? {}) : session.holdings
   const mints = holdingMints(holdings)
   const missing = nav.real ? actual.missing : practice.missing
+  const hasCopy = wallet && portfolio.peers.some((p) => p.mirror === wallet.address)
+  function reviewWallet() {
+    if (portfolio.linked) nav.go('Review')
+    else if (!wallet) nav.open({ kind: 'wallet' })
+    else if (hasCopy) nav.open({ kind: 'copies' })
+    else nav.open({ kind: 'mirror' })
+  }
   const hero = (
     <>
       <div className="modeRow">
@@ -52,8 +59,8 @@ export function Home({ nav, portfolio }: ScreenProps) {
               <button className="primary" onClick={nav.pick}>
                 <ArrowRightLeft /> Practice trade
               </button>
-              <button className="secondary" onClick={() => nav.compare('Portfolio')}>
-                <Rings /> Compare
+              <button className="secondary" onClick={() => nav.go('Review')}>
+                <Rings /> Review
               </button>
             </div>
           )}
@@ -117,13 +124,17 @@ export function Home({ nav, portfolio }: ScreenProps) {
             </>
           )}
           {nav.real ? (
-            <button className="compareCard" onClick={() => nav.compare('Wallet')}>
+            <button className="compareCard" onClick={reviewWallet}>
               <Rings />
               <span>
-                <strong>Compare portfolios</strong>
+                <strong>
+                  {portfolio.linked || hasCopy ? 'Review wallet copy' : 'Try a wallet copy'}
+                </strong>
                 {portfolio.linked
                   ? 'See how your practice choices compare with this wallet.'
-                  : 'Make a practice copy to see how your choices play out.'}
+                  : hasCopy
+                    ? 'Choose a practice copy to compare with this wallet.'
+                    : 'Make a practice copy to see how your choices play out.'}
               </span>
               <Spark />
             </button>
@@ -131,14 +142,14 @@ export function Home({ nav, portfolio }: ScreenProps) {
             <>
               <div className="heading">
                 <h2>Latest trade</h2>
-                <button className="link" onClick={() => nav.compare('Trades')}>
+                <button className="link" onClick={nav.showHistory}>
                   All trades <ArrowUpRight />
                 </button>
               </div>
               <TradeList nav={nav} portfolio={portfolio} trades={session.trades.slice(0, 1)} />
             </>
           ) : (
-            <button className="compareLink" onClick={() => nav.compare('Wallet')}>
+            <button className="compareLink" onClick={reviewWallet}>
               <Rings /> Compare with wallet <ArrowRight />
             </button>
           )}

@@ -362,3 +362,32 @@ export function comparisonInsight(
     context: { topic: 'returns' },
   }
 }
+
+// Compare quantities, not inferred transfers or trading performance.
+export function walletInsight(
+  practice: Session['holdings'],
+  wallet: Session['holdings'],
+  prices: Prices,
+  tokens: Record<string, Token>,
+): Insight | undefined {
+  const mints = new Set([...Object.keys(practice), ...Object.keys(wallet)])
+  const largest = [...mints]
+    .filter((mint) => mint !== USD && tokens[mint] && prices[mint])
+    .map((mint) => ({
+      mint,
+      difference: ((practice[mint] ?? 0) - (wallet[mint] ?? 0)) * prices[mint].usd,
+    }))
+    .sort((a, b) => Math.abs(b.difference) - Math.abs(a.difference))[0]
+  if (!largest || Math.abs(largest.difference) < 0.005) return
+  return {
+    summary:
+      'You hold ' +
+      (largest.difference > 0 ? 'more ' : 'less ') +
+      tokens[largest.mint].symbol +
+      ' in practice than in your wallet.',
+    details: [
+      'The difference is worth ' + money(Math.abs(largest.difference)) + ' at the current price.',
+    ],
+    context: { topic: 'exposure' },
+  }
+}

@@ -315,6 +315,8 @@ function Plot({
       <figcaption>
         {cursor === null ? (
           <span>No observation here</span>
+        ) : other && !last && !point ? (
+          <span>{stamp}</span>
         ) : point || !last ? (
           <span className="chartReading">
             <span>{stamp}</span>

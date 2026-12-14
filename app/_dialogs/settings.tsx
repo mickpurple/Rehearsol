@@ -27,7 +27,7 @@ export function Settings({ nav, portfolio }: ScreenProps) {
           Remove watched wallet <X />
         </button>
       )}
-      <button className="row" onClick={() => nav.compare('Trades')}>
+      <button className="row" onClick={nav.showHistory}>
         Practice history <History />
       </button>
       <button className="row" onClick={nav.toggleHidden}>

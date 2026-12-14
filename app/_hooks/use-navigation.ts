@@ -3,15 +3,17 @@ import type { Trade } from '@/lib/trades'
 import type { Token } from '@/lib/tokens'
 import { useDiscovery } from './use-discovery'
 
-export const tabs = ['Home', 'Explore', 'Compare'] as const
+export const tabs = ['Home', 'Explore', 'Review'] as const
 export type Tab = (typeof tabs)[number]
 
-export const comparisons = ['Portfolio', 'Trades', 'Wallet'] as const
-type Comparison = (typeof comparisons)[number]
+// The default follows the active practice: its linked wallet, otherwise holding.
+type Benchmark = 'held' | { peerId: string }
 
 export type Modal =
   | { kind: 'settings' | 'wallet' | 'analysis' | 'held' }
   | { kind: 'picker' | 'switcher' | 'create' | 'manage' | 'choose' | 'benchmark' }
+  | { kind: 'copies' }
+  | { kind: 'holdings'; id?: string }
   | { kind: 'edit' | 'delete'; id: string }
   | { kind: 'balance'; id: string }
   | { kind: 'mirror'; name?: string }
@@ -22,9 +24,8 @@ export type Navigation = ReturnType<typeof useNavigation>
 
 export function useNavigation() {
   const [tab, setTab] = useState<Tab>('Home')
-  const [comparison, setComparison] = useState<Comparison>('Portfolio')
-  const [benchmarkId, setBenchmarkId] = useState<string>()
-  const [tradePage, setTradePage] = useState(0)
+  const [benchmark, setBenchmark] = useState<Benchmark>()
+  const [tradePage, setTradePage] = useState<number>()
   const [real, setReal] = useState(false)
   const [hidden, setHidden] = useState(false)
   const [detail, setDetail] = useState<Token>()
@@ -48,14 +49,12 @@ export function useNavigation() {
   }, [detail])
 
   // A tab change clears temporary views.
-  function go(destination: Tab, walletMode = real, view?: Comparison) {
+  function go(destination: Tab, walletMode = real) {
     listPosition.current = null
     setTab(destination)
-    setReal(destination !== 'Explore' && walletMode)
-    if (destination === 'Compare') {
-      setComparison(view ?? (walletMode ? 'Wallet' : 'Portfolio'))
-      setTradePage(0)
-    }
+    setReal(destination === 'Home' && walletMode)
+    if (destination !== 'Review') setBenchmark(undefined)
+    setTradePage(undefined)
     setDetail(undefined)
     open(null)
     discovery.search('')
@@ -70,8 +69,9 @@ export function useNavigation() {
     window.scrollTo(0, 0)
   }
 
-  function compare(view: Comparison) {
-    go('Compare', view === 'Wallet', view)
+  function showHistory() {
+    go('Review')
+    setTradePage(0)
   }
 
   function pick() {
@@ -82,10 +82,9 @@ export function useNavigation() {
   return {
     tab,
     go,
-    compare,
-    comparison,
-    benchmarkId,
-    setBenchmarkId,
+    showHistory,
+    benchmark,
+    setBenchmark,
     tradePage,
     setTradePage,
     real,

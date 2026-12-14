@@ -32,7 +32,7 @@ export function TradeList({ nav, portfolio, trades }: ScreenProps & { trades: Tr
                 <>
                   {signedMoney(result.difference)}
                   <small>
-                    {nav.tab === 'Compare' && !nav.detail
+                    {nav.tradePage !== undefined && !nav.detail
                       ? percent(result.difference, result.kept)
                       : 'vs holding'}
                   </small>

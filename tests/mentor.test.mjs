@@ -2,7 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { analyze } from '../lib/analysis.ts'
 import { marketMints, observe } from '../lib/dashboard.ts'
-import { warning, tradeInsight, portfolioInsight, patternInsight } from '../lib/insights.ts'
+import {
+  warning,
+  tradeInsight,
+  portfolioInsight,
+  patternInsight,
+  walletInsight,
+} from '../lib/insights.ts'
 import { cleanIntent, horizons, markCheckpoints, grace } from '../lib/journal.ts'
 import { parseContext } from '../lib/mentor.ts'
 import { explain, readReflection } from '../lib/mentor-service.ts'
@@ -321,4 +327,13 @@ test('sales and buys, times and ties remain separate', () => {
     ]),
     undefined,
   )
+})
+
+test('wallet insights describe observed holdings without guessing why balances differ', () => {
+  const more = walletInsight({ [SOL]: 2 }, { [SOL]: 1, [USD]: 900 }, prices(), known)
+  assert.equal(more.summary, 'You hold more SOL in practice than in your wallet.')
+  assert.deepEqual(more.context, { topic: 'exposure' })
+  assert.match(walletInsight({}, { [SOL]: 1 }, prices(), known).summary, /less SOL/)
+  assert.equal(walletInsight({ [USD]: 50 }, {}, prices(), known), undefined)
+  assert.equal(walletInsight({ [SOL]: 1 }, { [SOL]: 1 }, prices(), known), undefined)
 })

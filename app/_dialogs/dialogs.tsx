@@ -1,6 +1,7 @@
 import { fillPractice, selectedPractice } from '@/lib/portfolios'
 import type { Intent } from '@/lib/journal'
 import { type Quote } from '@/lib/tokens'
+import { ReviewHoldings } from './review-holdings'
 import { Deal } from './deal'
 import { Sheet } from '../_components/ui'
 import type { ScreenProps } from '../_components/screen'
@@ -25,6 +26,8 @@ function title(modal: Modal) {
     delete: 'Delete portfolio?',
     choose: 'Practice portfolio',
     benchmark: 'Compare with',
+    copies: 'Choose a wallet copy',
+    holdings: 'Holdings',
     wallet: 'Watch a wallet',
     mirror: 'Mirror this wallet',
     balance: 'Practice balance',
@@ -62,11 +65,12 @@ function Content({ nav, portfolio, modal }: DialogProps) {
       return <Switcher nav={nav} portfolio={portfolio} />
     case 'manage':
       return <Manage nav={nav} portfolio={portfolio} />
+    case 'holdings':
+      return <ReviewHoldings nav={nav} portfolio={portfolio} id={modal.id} />
+    case 'copies':
     case 'choose':
     case 'benchmark':
-      return (
-        <ChoosePractice nav={nav} portfolio={portfolio} benchmark={modal.kind === 'benchmark'} />
-      )
+      return <ChoosePractice nav={nav} portfolio={portfolio} mode={modal.kind} />
     case 'create':
       return <PracticeBalance nav={nav} portfolio={portfolio} />
     case 'edit':

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Layers, Plus, RotateCcw, Wallet } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Layers, Plus, Wallet } from 'lucide-react'
 import { balance, short } from '@/lib/format'
 import { valueOf } from '@/lib/portfolio'
 import { activate, type Practice } from '@/lib/portfolios'
@@ -98,42 +98,40 @@ export function Switcher({ nav, portfolio }: ScreenProps) {
 export function ChoosePractice({
   nav,
   portfolio,
-  benchmark = false,
-}: ScreenProps & { benchmark?: boolean }) {
-  const { current, peers, save } = portfolio
-  const other = peers.find((p) => p.id === nav.benchmarkId)
-  async function choose(id?: string) {
-    if (benchmark) nav.setBenchmarkId(id)
-    else if (id) {
+  mode,
+}: ScreenProps & { mode: 'choose' | 'benchmark' | 'copies' }) {
+  const { current, peers, save, wallet } = portfolio
+  const peerId = typeof nav.benchmark === 'object' ? nav.benchmark.peerId : undefined
+  const items =
+    mode === 'benchmark'
+      ? peers
+      : mode === 'copies'
+        ? peers.filter((p) => wallet && p.mirror === wallet.address)
+        : portfolio.book.portfolios
+
+  async function choose(id: string) {
+    if (mode === 'benchmark') nav.setBenchmark({ peerId: id })
+    else {
       if (!(await save((book) => activate(book, id)))) return
-      if (other?.id === id) nav.setBenchmarkId(current.id)
-      nav.setTradePage(0)
+      if (id !== current.id) {
+        // Selecting the other side of a pair reverses the comparison.
+        nav.setBenchmark(peerId === id && mode === 'choose' ? { peerId: current.id } : undefined)
+        if (nav.tradePage !== undefined) nav.setTradePage(0)
+      }
+      if (mode === 'copies') nav.go('Review')
     }
     nav.close()
   }
+
+  if (!items.length) return <p>No other portfolios available.</p>
   return (
-    <>
-      {benchmark && (
-        <div className="group practiceRows">
-          <button className="row" aria-pressed={!other} onClick={() => choose()}>
-            <span className="practiceIcon">
-              <RotateCcw />
-            </span>
-            <span>
-              If held<small>Keep your starting holdings</small>
-            </span>
-            {!other && <Check />}
-          </button>
-        </div>
-      )}
-      <PracticeRows
-        nav={nav}
-        portfolio={portfolio}
-        items={benchmark ? peers : undefined}
-        selected={benchmark ? other?.id : current.id}
-        onSelect={choose}
-      />
-    </>
+    <PracticeRows
+      nav={nav}
+      portfolio={portfolio}
+      items={items}
+      selected={mode === 'benchmark' ? peerId : current.id}
+      onSelect={choose}
+    />
   )
 }
 

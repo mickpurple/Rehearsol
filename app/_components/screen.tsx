@@ -46,7 +46,7 @@ export function Screen({
             <button
               className="round history"
               aria-label="Practice history"
-              onClick={() => nav.compare('Trades')}
+              onClick={nav.showHistory}
             >
               <History />
             </button>
@@ -160,7 +160,7 @@ export function NoWallet({ onAdd }: { onAdd: () => void }) {
 const icons = {
   Home: House,
   Explore: Compass,
-  Compare: Rings,
+  Review: Rings,
 }
 
 export function NavigationBar({ nav }: { nav: Navigation }) {

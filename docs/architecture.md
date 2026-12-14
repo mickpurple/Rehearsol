@@ -9,11 +9,11 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 | Change the Home balance or portfolio chart | [Home](../app/_screens/home.tsx) and [Chart](../app/_components/chart.tsx) |
 | Change the header, mode switch or tabs | [Screen](../app/_components/screen.tsx) and [navigation](../app/_hooks/use-navigation.ts) |
 | Manage practice portfolios | [Portfolio state](../lib/portfolios.ts), [switcher](../app/_dialogs/portfolios.tsx) and [editing](../app/_dialogs/edit-portfolio.tsx) |
-| Compare practice portfolios | [Paired observations and returns](../lib/compare-practices.ts) and [comparison UI](../app/_screens/peer-comparison.tsx) |
+| Compare practice portfolios | [Paired observations and returns](../lib/compare-practices.ts) and [comparison UI](../app/_screens/review-result.tsx) |
 | Change token search or picker results | [Discovery](../app/_components/token-list.tsx) and [search requests](../app/_hooks/use-discovery.ts) |
 | Change watchlists, sorting or risk thresholds | [Discovery rules](../lib/discovery.ts) and [pool discovery](../app/api/discover/route.ts) |
 | Change P&L or the holding comparison | [Ledger and calculations](../lib/analysis.ts) and [performance views](../app/_components/performance.tsx) |
-| Edit a token’s details or comparison | [Token detail](../app/_screens/token-detail.tsx) and [Compare](../app/_screens/compare.tsx) |
+| Edit a token’s details or comparison | [Token detail](../app/_screens/token-detail.tsx) and [Review](../app/_screens/review.tsx) |
 | Add or change a dialog | [Dialog selection](../app/_dialogs/dialogs.tsx), [settings](../app/_dialogs/settings.tsx), [wallet](../app/_dialogs/wallet.tsx) and [trade review](../app/_dialogs/deal.tsx) |
 | Track an individual trade | [Trade calculations](../lib/trades.ts), [rows](../app/_components/trade-list.tsx) and [trade details](../app/_dialogs/trade-details.tsx) |
 | Change the journal or mentor | [Entry data and checkpoints](../lib/journal.ts), [insights](../lib/insights.ts), [trade intent](../app/_dialogs/trade-intent.tsx) and [mentor cards](../app/_components/mentor-card.tsx) |
@@ -32,7 +32,7 @@ Start with [the page](../app/page.tsx). It selects a screen, keeps navigation vi
 4. `observeBook` updates all journals and samples fully priced portfolios together, including unchanged peers. Optional `held` and `wallet` values require complete data. Portfolio returns use exact shared timestamps. Local samples remain authoritative.
 5. When configured, the [market handler](../app/api/market/route.ts) registers priced practice and opening mints after responding. The [Worker](../tracker/worker.ts) collects CoinGecko prices independently. For gaps, [useHistory](../app/_hooks/use-history.ts) requests paged observations through [Next.js](../app/api/history/route.ts). The [browser](../lib/history.ts) walks fills backwards from current holdings and adds only fully priced points to the displayed book.
 
-The [chart component](../app/_components/chart.tsx) draws Home bars and Compare’s solid practice and dashed benchmark lines. The [timeline](../lib/timeline.ts) positions observations by elapsed time, breaking after five minutes without data and allowing for the hourly and daily spacing of archived observations. Range controls filter both lines by the same timestamps and keep the original return baseline. Inspection snaps to observations and skips gaps. Watch only uses recorded wallet values.
+The [chart component](../app/_components/chart.tsx) draws Home bars and Review’s solid practice and dashed benchmark lines. The [timeline](../lib/timeline.ts) positions observations by elapsed time, breaking after five minutes without data and allowing for the hourly and daily spacing of archived observations. Range controls filter both lines by the same timestamps and keep the original return baseline. Inspection snaps to observations and skips gaps. Watch only uses recorded wallet values.
 
 Visible market rows on Home and Explore fetch 24-hour prices through the [chart route](../app/api/chart/route.ts). Missing history leaves that area blank. Searches and the token picker skip the extra chart requests. Token detail requests [timestamped prices](../lib/token-chart.ts) on demand. The browser caches up to 32 mint and range combinations, including pending requests. The server reuses the same 24H provider data for previews. Longer ranges use hourly samples for 7D and 30D and daily samples for 90D.
 
@@ -43,7 +43,7 @@ Visible market rows on Home and Explore fetch 24-hour prices through the [chart 
 - Expanding a card posts only a topic, optional trade side, reason category and relative outcome. Server settings select [OpenAI Responses](https://developers.openai.com/api/docs/guides/structured-outputs) with `store: false` or [Groq Chat Completions](https://console.groq.com/docs/structured-outputs). Both use the same strict schema and local checks for topic and wording. Refusals, errors and timeouts leave the built-in explanation available.
 - Each process caches up to 128 results keyed by provider, model and categorical input for one hour, backs off for 30 seconds on failure and limits new model calls to 20 per minute. A distributed deployment needs a shared quota.
 
-## How wallet refreshes affect Compare
+## How wallet refreshes affect Review
 
 The [wallet route](../app/api/wallet/route.ts) accepts an optional `priority` list of copied mints. [Wallet selection](../lib/wallet.ts) intersects it with current positive balances before filling the 12 non-core slots. Active copies get priority. A copied mint outside the priority limit that may have been omitted pauses its wallet comparison. Raw quantities survive metadata failures. The route counts mints beyond the cap, and the dashboard adds unsupported rows to the omitted count.
 
@@ -68,4 +68,4 @@ IndexedDB stores the v2 collection under `rehearsol / books / rehearsol.v2`. Fir
 
 Run `npm test`, `npm run check` and `npm run build`. Walk through the [practice flow](../README.md#try-the-flow). Check that a dismissed wallet request stays disconnected and that a missing price hides the affected comparison. See [trade tests](../tests/trades.test.mjs) for buys, sales, repricing and deposits.
 
-For the optional [multi-tab regression](../tests/tabs.browser.cjs), run `node tests/tabs.browser.cjs 3210` against the local app with Chrome and `playwright-core` available on Node’s module path. Run `node tests/recovery.browser.cjs 3210` for delayed checkpoint recovery, chart controls and mentor privacy. Run `node tests/token-chart.browser.cjs 3210` for Explore range switching, caching and retries. These tests use isolated browser contexts and simulated API responses.
+For the optional [multi-tab regression](../tests/tabs.browser.cjs), run `node tests/tabs.browser.cjs 3210` against the local app with Chrome and `playwright-core` available on Node’s module path. Run `node tests/review.browser.cjs 3210` for benchmark selection, holdings and history navigation. Run `node tests/recovery.browser.cjs 3210` for delayed checkpoint recovery, chart controls and mentor privacy. Run `node tests/token-chart.browser.cjs 3210` for Explore range switching, caching and retries. These tests use isolated browser contexts and simulated API responses.

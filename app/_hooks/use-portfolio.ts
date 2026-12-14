@@ -37,7 +37,7 @@ export function usePortfolio(
   const { active, category, results } = discovery
   const local = category === 'watchlist' ? session.watchlist : session.recent
   const history = tradeWindow(session.trades, tradePage ?? 0)
-  const visibleTrades = tradePage === undefined ? session.trades.slice(0, 1) : history.trades
+  const visibleTrades = tradePage === undefined ? session.trades.slice(0, 3) : history.trades
   const mints = marketMints(
     session,
     selected,

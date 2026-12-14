@@ -120,7 +120,7 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
         <>
           <div className="heading">
             <h2>Recent trades</h2>
-            <button className="link" onClick={() => nav.compare('Trades')}>
+            <button className="link" onClick={nav.showHistory}>
               All trades <ChevronRight />
             </button>
           </div>
