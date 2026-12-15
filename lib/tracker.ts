@@ -1,3 +1,4 @@
+import { quota } from './quota.ts'
 // Server only. Never forward browser headers, arbitrary URLs or provider keys.
 export async function tracker(
   path: '/register' | '/history',
@@ -13,6 +14,7 @@ export async function tracker(
     !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
   )
     throw Error('Invalid tracker URL.')
+  await quota.reserve('tracker', env)
   const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },

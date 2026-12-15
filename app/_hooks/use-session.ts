@@ -20,6 +20,7 @@ function failureMessage(error: unknown) {
 export function useSession() {
   const [book, setBook] = useState(() => newBook())
   const [localRevision, setLocalRevision] = useState(0)
+  const [firstVisit, setFirstVisit] = useState(false)
   const [ready, setReady] = useState(false)
   const [storageError, setStorageError] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -30,13 +31,14 @@ export function useSession() {
   const display = useCallback((saved: Book, select = false) => {
     const visible = !select && selection.current ? activate(saved, selection.current) : saved
     selection.current = visible.activeId
+    setFirstVisit(false)
     setBook(visible)
     setStorageError('')
     return visible
   }, [])
 
   const save = useCallback(
-    async (change: Change, mode: SaveMode = 'select') => {
+    async (change: Change | { initial: Session }, mode: SaveMode = 'select') => {
       try {
         const { book: saved, changed } = await transactBook(change)
         const visible = display(saved, mode === 'select')
@@ -70,13 +72,13 @@ export function useSession() {
 
   useEffect(() => {
     let cancelled = false
-    let initialized = false
     async function load() {
       try {
-        const state = await transactBook(initialized ? 'read' : 'open')
+        const state = await transactBook(selection.current ? 'read' : 'open')
         if (cancelled) return
-        initialized = true
-        display(state.book)
+        if (state.firstVisit) {
+          if (!selection.current) setFirstVisit(true)
+        } else display(state.book)
         setReady(true)
       } catch {
         if (!cancelled)
@@ -112,5 +114,15 @@ export function useSession() {
   }, [display])
 
   const dismissError = useCallback(() => setSaveError(''), [])
-  return { book, localRevision, ready, storageError, saveError, dismissError, update, save }
+  return {
+    book,
+    firstVisit,
+    localRevision,
+    ready,
+    storageError,
+    saveError,
+    dismissError,
+    update,
+    save,
+  }
 }

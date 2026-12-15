@@ -70,9 +70,13 @@ export function reviewResult(
     delta: practice.total - other,
     returns: false,
     against: wallet ? 'your wallet' : 'holding',
-    points: session.ticks
-      .filter((t) => t[key] !== undefined)
-      .map((t) => ({ time: t.time, step: t.step, left: t.practice, right: t[key]! })),
+    // A missing benchmark should leave only that line blank.
+    points: session.ticks.map((t) => ({
+      time: t.time,
+      step: t.step,
+      left: t.practice,
+      right: t[key],
+    })),
     note: wallet
       ? 'Wallet totals include transfers.' +
         (portfolio.wallet?.omitted ? ' ' + portfolio.wallet.omitted + ' assets omitted.' : '')

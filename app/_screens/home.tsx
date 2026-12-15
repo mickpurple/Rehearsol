@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowRightLeft, ArrowUpRight, Copy, Pencil } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, ArrowUpRight, Copy, Pencil, X } from 'lucide-react'
 import { portfolioInsight } from '@/lib/insights'
 import { MentorCard } from '../_components/mentor-card'
 import { holdingMints } from '@/lib/dashboard'
@@ -64,6 +64,26 @@ export function Home({ nav, portfolio }: ScreenProps) {
               </button>
             </div>
           )}
+          {!nav.real && portfolio.book.firstTradePrompt && (
+            <div className="firstTrade">
+              <div>
+                Ready for your first practice trade?
+                <br />
+                <button className="link" onClick={() => nav.go('Explore')}>
+                  Explore tokens <ArrowRight />
+                </button>
+              </div>
+              <button
+                aria-label="Dismiss first trade prompt"
+                className="round"
+                onClick={() =>
+                  void portfolio.save((book) => ({ ...book, firstTradePrompt: false }), 'edit')
+                }
+              >
+                <X />
+              </button>
+            </div>
+          )}
           <div className="heading">
             <h2>Holdings</h2>
             {!nav.real && portfolio.touched && (
@@ -72,10 +92,15 @@ export function Home({ nav, portfolio }: ScreenProps) {
               </button>
             )}
           </div>
-          {missing > 0 && <p className="note">{missing} holding(s) awaiting prices.</p>}
+          {missing > 0 && portfolio.live && !portfolio.refreshing && (
+            <button className="warn" onClick={nav.refresh}>
+              Missing prices for {missing} {missing === 1 ? 'holding' : 'holdings'}. Retry prices
+            </button>
+          )}
           <div className="group">
             {mints.map((mint) => (
               <PriceRow
+                refreshing={portfolio.refreshing}
                 key={mint}
                 token={tokens[mint]}
                 price={prices[mint]}
@@ -97,7 +122,7 @@ export function Home({ nav, portfolio }: ScreenProps) {
             session.trades.length > 0 && (
               <MentorCard insight={portfolioInsight(portfolio.analysis, tokens, true)} />
             )}
-          {!mints.length && (
+          {!mints.length && (nav.real || portfolio.live) && (
             <p className="note">
               {nav.real ? 'No supported tokens in this wallet.' : 'Waiting for the USDC rate…'}
             </p>
@@ -113,6 +138,7 @@ export function Home({ nav, portfolio }: ScreenProps) {
               <div className="group">
                 {featured.map((token) => (
                   <PriceRow
+                    refreshing={portfolio.refreshing}
                     key={token.mint}
                     token={token}
                     price={prices[token.mint]}

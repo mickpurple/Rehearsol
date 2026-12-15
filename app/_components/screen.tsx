@@ -13,7 +13,7 @@ import {
 import { time } from '@/lib/format'
 import { SOL } from '@/lib/tokens'
 import { Credit } from './token-list'
-import { Brand, Rings } from './ui'
+import { Brand, Rings, Spark } from './ui'
 import { tabs, type Navigation } from '../_hooks/use-navigation'
 import type { Portfolio } from '../_hooks/use-portfolio'
 
@@ -72,7 +72,12 @@ export function Screen({
             {portfolio.saveError}
           </p>
         )}
-        {(offline || (!live && !refreshing)) && (
+        {!live && refreshing && (
+          <p role="status" className="note">
+            Updating prices…
+          </p>
+        )}
+        {!refreshing && (offline || !live) && (
           <button className="warn" onClick={nav.refresh}>
             Prices unavailable or stale. Tap to retry.
           </button>
@@ -144,7 +149,7 @@ export function Modes({ nav, portfolio }: ScreenProps) {
 export function NoWallet({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="empty">
-      <Rings />
+      <Spark />
       <h2>Follow your wallet</h2>
       <p>
         See your Solana holdings and make an independent practice copy. No signature or transfer

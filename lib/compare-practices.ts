@@ -14,7 +14,7 @@ function largestDrop(returns: number[]) {
   return drop
 }
 
-// Each side starts at its own value at the first shared observation. Never infer a past price.
+// An estimated chart point must never set the baseline for a return.
 export function comparePractices(a: Practice, b: Practice, prices: Prices, now: number) {
   if (a.id === b.id || a.pendingUSD || b.pendingUSD) return
   const marks = currentPrices(prices, now)
@@ -22,21 +22,28 @@ export function comparePractices(a: Practice, b: Practice, prices: Prices, now: 
   const right = valueOf(b.holdings, marks)
   if (left.missing || right.missing || !left.total || !right.total) return
 
-  const other = new Map(b.ticks.map((tick) => [tick.time, tick.practice]))
-  const paired = a.ticks.flatMap(({ time, practice, step }) => {
+  const other = new Map(b.ticks.map((tick) => [tick.time, tick]))
+  const paired = a.ticks.flatMap(({ time, practice, step, estimatedXO }) => {
     const peer = other.get(time)
-    return peer !== undefined && peer > 0 && practice > 0 ? [{ time, practice, peer, step }] : []
+    if (!peer || !(peer.practice > 0) || !(practice > 0)) return []
+    return [
+      { time, practice, peer: peer.practice, step, estimatedXO: estimatedXO || peer.estimatedXO },
+    ]
   })
-  const first = paired[0]
-  const last = paired.at(-1)
+  const first = paired.find((p) => !p.estimatedXO)
+  const last = paired.findLast((p) => !p.estimatedXO)
   // Avoid mixing a post-trade balance with a pre-trade chart.
   if (!first || last?.practice !== left.total || last.peer !== right.total) return
-  const points = paired.map(({ time, practice, peer, step }) => ({
-    time,
-    step,
-    left: (practice - first.practice) / first.practice,
-    right: (peer - first.peer) / first.peer,
-  }))
+  const points = paired
+    .slice(paired.indexOf(first), paired.indexOf(last) + 1)
+    .map(({ time, practice, peer, step, estimatedXO }) => ({
+      time,
+      step,
+      estimatedXO,
+      left: (practice - first.practice) / first.practice,
+      right: (peer - first.peer) / first.peer,
+    }))
+  const measured = points.filter((p) => !p.estimatedXO)
   const result = points.at(-1)!
   const allocations = [...new Set([...Object.keys(a.holdings), ...Object.keys(b.holdings)])]
     .filter((mint) => a.holdings[mint] || b.holdings[mint])
@@ -52,8 +59,8 @@ export function comparePractices(a: Practice, b: Practice, prices: Prices, now: 
     result,
     allocations,
     delta: result.left - result.right,
-    leftDrop: largestDrop(points.map((p) => p.left)),
-    rightDrop: largestDrop(points.map((p) => p.right)),
+    leftDrop: largestDrop(measured.map((p) => p.left)),
+    rightDrop: largestDrop(measured.map((p) => p.right)),
     left: left.total,
     right: right.total,
   }

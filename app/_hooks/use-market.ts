@@ -9,7 +9,7 @@ export function useMarket(ready: boolean, mints: string, retry: number, track: s
   const registered = useRef({ track: '', until: 0 })
   const [marks, setPrices] = useState<Prices>({})
   const [offline, setOffline] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
+  const [refreshing, setRefreshing] = useState(true)
 
   // Prices can go stale even when no new response arrives.
   useEffect(() => {
@@ -19,7 +19,7 @@ export function useMarket(ready: boolean, mints: string, retry: number, track: s
 
   useEffect(() => {
     if (!ready) return
-    let cancelled = false
+    const controller = new AbortController()
     async function reload() {
       setRefreshing(true)
       try {
@@ -30,24 +30,25 @@ export function useMarket(ready: boolean, mints: string, retry: number, track: s
         const data = await request<Prices>(
           '/api/market?mints=' + mints,
           tokens ? { track: tokens } : undefined,
+          controller.signal,
         )
-        if (cancelled) return
+        if (controller.signal.aborted) return
         if (tokens?.every((mint) => data[mint]))
           registered.current = { track, until: Date.now() + 3_600_000 }
         setPrices(data)
         setOffline(false)
         setNow(Date.now())
       } catch {
-        if (!cancelled) setOffline(true)
+        if (!controller.signal.aborted) setOffline(true)
       } finally {
-        if (!cancelled) setRefreshing(false)
+        if (!controller.signal.aborted) setRefreshing(false)
       }
     }
     reload()
     const timer = setInterval(reload, 65_000)
     return () => {
       // Ignore a late response for a previous set of tokens.
-      cancelled = true
+      controller.abort()
       clearInterval(timer)
     }
   }, [ready, mints, retry, track])
@@ -94,6 +95,7 @@ export function useTokenChart(mint: string, range: TokenRange, retry: number) {
       let item = tokenCharts.get(key)
       if (!item || item.until <= now) {
         if (tokenCharts.size >= 32) tokenCharts.delete(tokenCharts.keys().next().value!)
+        setChart((previous) => (previous?.series === null ? undefined : previous))
         item = { until: now + ttl, data: request<TokenSeries>(key) }
         tokenCharts.set(key, item)
       }

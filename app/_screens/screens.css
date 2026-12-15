@@ -147,6 +147,10 @@
   padding: 15px;
   margin-bottom: 6px;
 }
+.empty > .spark {
+  padding: 10px;
+  border-radius: 19px;
+}
 .empty .primary {
   margin-top: 10px;
 }
@@ -276,7 +280,7 @@ dialog .results .summary + .summary {
 }
 .reviewOptions button {
   flex: 1;
-  min-height: 38px;
+  min-height: 44px;
   gap: 3px;
 }
 .reviewOptions svg.lucide,

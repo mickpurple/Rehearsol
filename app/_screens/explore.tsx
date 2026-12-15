@@ -10,6 +10,7 @@ export function Explore({ nav, portfolio }: ScreenProps) {
   return (
     <Screen nav={nav} portfolio={portfolio} hero={hero}>
       <Discovery
+        refreshing={portfolio.refreshing}
         discovery={nav.discovery}
         prices={portfolio.prices}
         session={portfolio.session}

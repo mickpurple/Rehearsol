@@ -37,7 +37,7 @@ export function useNavigation() {
 
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => notify(''), 3600)
+    const timer = setTimeout(() => notify(''), typeof notice === 'string' ? 3600 : 10000)
     return () => clearTimeout(timer)
   }, [notice])
 

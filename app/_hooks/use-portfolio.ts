@@ -22,6 +22,7 @@ export function usePortfolio(
 ) {
   const {
     ready,
+    firstVisit,
     storageError,
     saveError,
     dismissError,
@@ -46,7 +47,7 @@ export function usePortfolio(
     Date.now(),
     peers,
   )
-  const market = useMarket(ready, mints, retry, trackingMints(saved).join(','))
+  const market = useMarket(ready && !firstVisit, mints, retry, trackingMints(saved).join(','))
   useCheckpointRecovery(saved, retry, market.now, save)
   const { prices, live, refreshing } = market
   const walletStatus = useWalletRefresh(book, retry, update)
@@ -55,13 +56,13 @@ export function usePortfolio(
 
   // Apply marks to the latest saved holdings. Never write back a stale tab snapshot.
   useEffect(() => {
-    if (!ready || !live) return
+    if (!ready || firstVisit || !live) return
     void save((latest) => {
       const now = Date.now()
       const marks = currentPrices(prices, now)
       return marks[USD] ? observeBook(latest, marks, now, walletStatus) : latest
     }, 'background')
-  }, [ready, live, prices, localRevision, walletStatus, save])
+  }, [ready, firstVisit, live, prices, localRevision, walletStatus, save])
 
   // Retain metadata for closed positions after leaving search.
   const tokens: Record<string, Token> = { ...known }
@@ -86,6 +87,7 @@ export function usePortfolio(
     analysis: analyze(session, prices),
     update,
     ready,
+    firstVisit,
     storageError,
     saveError,
     dismissError,

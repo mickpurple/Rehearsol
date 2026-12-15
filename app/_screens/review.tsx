@@ -15,6 +15,8 @@ export function Review({ nav, portfolio }: ScreenProps) {
   const result =
     !history && !empty && !nav.hidden ? reviewResult(portfolio, wallet, peer) : undefined
   const walletPaused = wallet && (portfolio.walletStatus !== 'ready' || portfolio.incomplete)
+  const waiting = !empty && !result && !walletPaused && (nav.hidden || portfolio.live)
+  const canRetry = !nav.hidden && !portfolio.refreshing && !current.pendingUSD
   const hero = (
     <>
       <div className="titleRow reviewTitle">
@@ -68,13 +70,18 @@ export function Review({ nav, portfolio }: ScreenProps) {
         <>
           {walletPaused && <WalletWarning nav={nav} portfolio={portfolio} />}
           {result && <ReviewSummary result={result} nav={nav} />}
-          {!empty && !result && !walletPaused && (
-            <p className="note" role="status">
-              {nav.hidden
-                ? 'Show amounts to see your comparison.'
-                : 'Waiting for current prices for both balances.'}
-            </p>
-          )}
+          {waiting &&
+            (canRetry ? (
+              <button className="warn" onClick={nav.refresh}>
+                Comparison prices incomplete. Retry prices
+              </button>
+            ) : (
+              <p className="note" role="status">
+                {nav.hidden
+                  ? 'Show amounts to see your comparison.'
+                  : 'Waiting for current prices for both balances.'}
+              </p>
+            ))}
           <Decisions nav={nav} portfolio={portfolio} empty={empty} />
         </>
       )}

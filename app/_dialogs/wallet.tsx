@@ -3,8 +3,9 @@ import { balance, date, short, time } from '@/lib/format'
 import { errText } from '@/lib/request'
 import { createPractice, nameIssue, suggestedName } from '@/lib/portfolios'
 import { NameField } from './edit-portfolio'
-import { mirrorWallet, sameWallet, watchWallet } from '@/lib/session'
+import { mirrorWallet, sameWallet, watchWallet, type Wallet } from '@/lib/session'
 import { WalletWarning, type ScreenProps } from '../_components/screen'
+import { WalletPreview, type WalletSetup } from './wallet-preview'
 import { readWallet } from '../_hooks/use-wallet-refresh'
 
 type PhantomWindow = Window & {
@@ -23,7 +24,8 @@ async function phantomAddress() {
   }
 }
 
-export function WatchWallet({ portfolio, nav }: ScreenProps) {
+export function WatchWallet({ portfolio, nav, setup }: ScreenProps & { setup?: WalletSetup }) {
+  const [snapshot, setSnapshot] = useState<Wallet>()
   const [address, setAddress] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,6 +49,11 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
         throw Error('Paste a public Solana address only.')
       const snapshot = await readWallet(key, portfolio.book)
       if (closed.current) return
+      if (setup) {
+        setAddress(key)
+        setSnapshot(snapshot)
+        return
+      }
       const saved = await portfolio.update((current) => {
         if (closed.current) return current
         if (current.wallet?.address !== portfolio.book.wallet?.address)
@@ -60,6 +67,24 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
     } finally {
       if (!closed.current) setBusy(false)
     }
+  }
+
+  if (setup && snapshot) {
+    function back() {
+      portfolio.dismissError()
+      setSnapshot(undefined)
+    }
+    return (
+      <WalletPreview
+        {...setup}
+        snapshot={snapshot}
+        back={back}
+        retry={() => {
+          back()
+          void load(false)
+        }}
+      />
+    )
   }
 
   return (
@@ -95,8 +120,8 @@ export function WatchWallet({ portfolio, nav }: ScreenProps) {
         Connect Phantom
       </button>
       <p className="note">
-        The public address is stored on this device and sent to the app server and Solana RPC to
-        read balances. No signatures requested.
+        The public address is sent to the app server and Solana RPC to read balances. Watched
+        addresses are saved on this device. No signatures requested.
       </p>
     </>
   )

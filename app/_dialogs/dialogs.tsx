@@ -94,6 +94,7 @@ function Content({ nav, portfolio, modal }: DialogProps) {
     case 'picker':
       return (
         <Discovery
+          refreshing={portfolio.refreshing}
           discovery={nav.discovery}
           prices={portfolio.prices}
           session={portfolio.session}

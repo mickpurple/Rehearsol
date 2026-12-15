@@ -169,14 +169,23 @@ export async function loadHistory(
   return [...snapshots.values()].sort((a, b) => a.time - b.time)
 }
 
-function total(holdings: Holdings, prices: Holdings) {
+// Only the chart can assume $1 for missing XO Cash. Never add it to shared prices.
+const xoCash = 'xoUSDq85Rjsb6SbUwJyreFgeWQvxdkT7R3c3g7s6p5Y'
+
+function chartTotal(holdings: Holdings, prices: Holdings) {
   let sum = 0
+  let estimatedXO = false
   for (const [mint, units] of Object.entries(holdings)) {
     if (!units) continue
-    if (!(prices[mint] > 0) || !(units > 0)) return
-    sum += units * prices[mint]
+    let price = prices[mint]
+    if (mint === xoCash && price == null) {
+      price = 1
+      estimatedXO = true
+    }
+    if (!(price > 0) || !(units > 0)) return
+    sum += units * price
   }
-  if (sum > 0 && Number.isFinite(sum)) return sum
+  if (sum > 0 && Number.isFinite(sum)) return { sum, estimatedXO }
 }
 
 // Walk backwards from committed balances. Each fill is undone only when a
@@ -225,13 +234,15 @@ export function withHistory(p: Practice, snapshots: Snapshot[]): Practice {
       holdings[input] = (holdings[input] ?? 0) + amount
       fill++
     }
-    const practice = total(holdings, prices)
-    if (practice === undefined) continue
+    const practice = chartTotal(holdings, prices)
+    if (!practice) continue
+    const baseline = p.ledger && time >= p.ledger.since ? chartTotal(held, prices) : undefined
     extra.push({
       time,
-      practice,
+      practice: practice.sum,
       step,
-      held: p.ledger && time >= p.ledger.since ? total(held, prices) : undefined,
+      held: baseline?.sum,
+      estimatedXO: practice.estimatedXO,
     })
   }
   if (!extra.length) return p

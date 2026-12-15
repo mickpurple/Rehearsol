@@ -5,17 +5,8 @@ import { SOL, USD, known, type Token } from '@/lib/tokens'
 
 export function Spark() {
   return (
-    <svg viewBox="0 0 28 28" fill="none" aria-hidden className="spark">
-      <path
-        d="M14 2Q16.5 11.5 26 14Q16.5 16.5 14 26Q11.5 16.5 2 14Q11.5 11.5 14 2Z"
-        stroke="currentColor"
-        strokeWidth="1.15"
-        strokeLinejoin="round"
-      />
-      <g fill="currentColor">
-        <circle cx="12" cy="14" r="1" />
-        <circle cx="16" cy="14" r="1" />
-      </g>
+    <svg viewBox="0 0 300 300" fill="currentColor" aria-hidden className="spark">
+      <use href="/brand/spark.svg#spark" />
     </svg>
   )
 }
@@ -26,7 +17,7 @@ export function Brand() {
       <span className="brandIcon">
         <Spark />
       </span>
-      RehearSOL
+      Rehearsol
     </span>
   )
 }

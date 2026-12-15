@@ -1,0 +1,151 @@
+.welcome {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  gap: clamp(16px, 3.1dvh, 28px);
+}
+.welcome .brand,
+.welcomeMessage {
+  padding-inline: 3px;
+}
+.welcomeMessage {
+  margin-top: clamp(8px, 2.5dvh, 22px);
+}
+.welcomeMessage h1 {
+  font-size: clamp(29px, 9.5vw, 38px);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.049em;
+  font-weight: 730;
+}
+.welcomeMessage p {
+  margin-top: 14px;
+  font-size: 16px;
+}
+.exampleWeek {
+  margin: auto 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.exampleWeek figcaption,
+.weekDays,
+.weekRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.exampleWeek button {
+  color: var(--accent-ink);
+  min-height: 44px;
+  font-size: 14px;
+}
+.exampleWeek svg {
+  width: 100%;
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exampleWeek svg {
+    animation: drawWeek 1.65s ease-out;
+  }
+  @keyframes drawWeek {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exampleWeek button {
+    display: none;
+  }
+}
+.weekDays {
+  font-size: 13px;
+  margin-bottom: 13px;
+}
+.weekRow {
+  padding-inline: 0;
+  min-height: 48px;
+  font-size: 16px;
+  gap: 9px;
+}
+.weekRow b {
+  margin-left: auto;
+  color: var(--ink);
+}
+.weekRow::before {
+  content: '';
+  width: 22px;
+  border-top: 2px solid var(--ink);
+}
+.weekRow + .weekRow {
+  border-top: 1px solid var(--line);
+}
+.weekRow + .weekRow::before {
+  border-top: 2px dashed #176650;
+}
+.welcomeActions {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.welcomeActions button {
+  min-height: 52px;
+}
+.welcomeActions small {
+  margin-top: 4px;
+}
+.welcome dialog[aria-label='Mirror my wallet'] {
+  --wash: #def8f1;
+  --accent: var(--mint);
+  --accent-ink: #176650;
+}
+.firstTrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--lilac);
+  padding: 12px 14px 4px;
+  border-radius: 18px;
+  font-size: 14px;
+}
+.firstTrade .link {
+  color: var(--accent-ink);
+  min-height: 40px;
+}
+.firstTrade .round {
+  flex: none;
+  margin-bottom: 8px;
+}
+@media (max-height: 740px) {
+  .welcome {
+    gap: 12px;
+    padding-block: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-bottom));
+  }
+  .welcomeMessage {
+    margin-top: 6px;
+  }
+  .welcomeMessage p {
+    margin-top: 8px;
+    font-size: 15px;
+  }
+  .weekRow {
+    min-height: 42px;
+  }
+  .exampleWeek svg {
+    max-height: 16dvh;
+  }
+  .welcomeActions button {
+    min-height: 46px;
+  }
+}
+.welcome .summary[data-stacked='true'] {
+  display: grid;
+  gap: 4px;
+}
+.welcome .summary[data-stacked='true'] b {
+  text-align: left;
+  max-width: none;
+}

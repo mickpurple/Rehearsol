@@ -4,6 +4,7 @@ import { chartSamples } from '@/lib/portfolio'
 import {
   timeline,
   timelineBars,
+  lineSegments,
   ranges,
   rangeIndices,
   inspectPoint,
@@ -61,7 +62,7 @@ function axisLabels(times: number[]) {
 
 type ChartProps = {
   values: number[]
-  other?: number[]
+  other?: (number | undefined)[]
   label: string
   times: number[]
   steps?: (number | undefined)[]
@@ -181,24 +182,29 @@ function Plot({
   const segments = timeline(times, steps, price ? 90_000 : undefined)
   const bars = other ? [] : timelineBars(values, segments, 34)
   // Both comparison lines share the same scale. Single series use rounded bars.
-  const y = scale(other ? [...values, ...other] : values, 5, other ? 77 : 62)
-  function line(data: number[], series: string) {
+  const available = other?.filter((value) => value !== undefined)
+  const hasGaps = segments.length > 1 || available?.length !== other?.length
+  const y = scale(available ? [...values, ...available] : values, 5, other ? 77 : 62)
+  function line(data: (number | undefined)[], series: string) {
+    const lines = lineSegments(segments, data)
+    const finalLine = lines.at(-1)
+    const endPoint = finalLine?.at(-1)
     return (
       <g className={series}>
-        {segments.map((segment) => {
+        {lines.map((segment) => {
           const first = segment[0]
           if (segment.length === 1)
-            return (
-              <circle key={first.index} cx={4 + first.x * 338} cy={y(data[first.index])} r="3.5" />
-            )
+            return <circle key={first.index} cx={4 + first.x * 338} cy={y(first.value)} r="3.5" />
           return (
             <polyline
               key={first.index}
-              points={segment.map(({ index, x }) => [4 + x * 338, y(data[index])]).join(' ')}
+              points={segment.map(({ value, x }) => [4 + x * 338, y(value)]).join(' ')}
             />
           )
         })}
-        {segments.at(-1)?.length !== 1 && <circle cx="342" cy={y(data.at(-1)!)} r="3.5" />}
+        {endPoint && finalLine?.length !== 1 && (
+          <circle cx={4 + endPoint.x * 338} cy={y(endPoint.value)} r="3.5" />
+        )}
       </g>
     )
   }
@@ -215,7 +221,9 @@ function Plot({
       timeStyle: 'medium',
     })
   const reading = [names[0] + (candle ? ' close ' : ' ') + display(values[index])]
-  if (other) reading.push(names[1] + ' ' + display(other[index]))
+  const benchmark = other?.[index]
+  if (other)
+    reading.push(names[1] + ' ' + (benchmark === undefined ? 'unavailable' : display(benchmark)))
   function inspect(event: React.PointerEvent<HTMLDivElement>) {
     const { left, width } = event.currentTarget.getBoundingClientRect()
     const position = inspectPoint(segments, (event.clientX - left) / width)
@@ -228,9 +236,7 @@ function Plot({
         <svg
           className="chart"
           viewBox="0 0 346 84"
-          aria-label={
-            segments.length > 1 ? label + '. Some periods have no recorded values.' : label
-          }
+          aria-label={hasGaps ? label + '. Some periods have missing values.' : label}
           role="img"
           preserveAspectRatio="none"
         >
@@ -264,9 +270,9 @@ function Plot({
                 strokeDasharray="3 2"
               />
               <circle cx={4 + 338 * point.x} cy={y(values[index])} r="3.5" />
-              {other && (
+              {benchmark !== undefined && (
                 <g className="watchLine">
-                  <circle cx={4 + 338 * point.x} cy={y(other[index])} r="3.5" />
+                  <circle cx={4 + 338 * point.x} cy={y(benchmark)} r="3.5" />
                 </g>
               )}
             </g>
@@ -327,7 +333,7 @@ function Plot({
         ) : (
           <>
             <span>{start}</span>
-            {segments.length > 1 && <small>Gaps in data</small>}
+            {hasGaps && <small>Gaps in data</small>}
             <span>{end}</span>
           </>
         )}

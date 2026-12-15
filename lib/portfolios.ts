@@ -6,7 +6,12 @@ import { known, type Prices, type Quote, type Token } from './tokens.ts'
 // Only discovery and the watched address are shared. Each practice has its own ledger.
 type Shared = Pick<Session, 'wallet' | 'watchlist' | 'recent'>
 export type Practice = Omit<Session, keyof Shared> & { id: string; name: string }
-export type Book = Shared & { version: 2; activeId: string; portfolios: Practice[] }
+export type Book = Shared & {
+  version: 2
+  firstTradePrompt?: boolean
+  activeId: string
+  portfolios: Practice[]
+}
 
 function practice(
   { wallet, watchlist, recent, ...data }: Session,
@@ -99,9 +104,10 @@ export function fillPractice(
 ) {
   const item = book.portfolios.find((p) => p.id === target.id)
   if (!item || item.since !== target.since) throw Error('Portfolio changed. Review a new quote.')
-  return changeSession(activate(book, item.id), (session) =>
+  const filled = changeSession(activate(book, item.id), (session) =>
     settle(session, token, quote, prices, now, intent),
   )
+  return filled.firstTradePrompt ? { ...filled, firstTradePrompt: false } : filled
 }
 
 // A reset or deletion confirmed against an older view must not erase a newer trade.

@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import { validList } from '@/lib/history-api'
 import { pricesFor } from '@/lib/market'
-import { cached, error, valid } from '@/lib/providers'
+import { cached, error, jsonBody, valid } from '@/lib/providers'
 import { tracker } from '@/lib/tracker'
 
 export function GET(req: Request) {
@@ -10,9 +10,8 @@ export function GET(req: Request) {
 
 // Renew active practice mints alongside an ordinary live price request.
 export async function POST(req: Request) {
-  if (req.headers.get('content-type')?.split(';')[0] !== 'application/json')
-    return error('Expected JSON.', 415)
-  const body = await req.json().catch(() => null)
+  const body = await jsonBody(req)
+  if (body instanceof Response) return body
   if (!validList(body?.track, valid)) return error('Invalid tracking list.', 400)
   return market(req, body.track)
 }
@@ -20,7 +19,12 @@ export async function POST(req: Request) {
 async function market(req: Request, track: string[]) {
   const ids = (new URL(req.url).searchParams.get('mints') || '').split(',').filter(Boolean)
   if (ids.length > 96 || !ids.every(valid)) return error('Invalid token list.', 400)
-  const prices = await pricesFor(ids)
+  let prices
+  try {
+    prices = await pricesFor(ids)
+  } catch (cause) {
+    return error('Prices unavailable. Please retry shortly.', 503, cause)
+  }
   if (!Object.keys(prices).length)
     return error('Live prices are temporarily unavailable. Try again shortly.')
   const mints = track.filter((mint) => prices[mint]).sort()

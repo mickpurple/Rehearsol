@@ -2,7 +2,7 @@ import type { PracticeComparison } from './compare-practices.ts'
 import type { analyze } from './analysis.ts'
 import { dailyMove, marketRisks } from './discovery.ts'
 import { money, number, signedMoney } from './format.ts'
-import { share, reasons, type Reason, type Horizon } from './journal.ts'
+import { horizons, share, reasons, type Reason, type Horizon } from './journal.ts'
 import type { Insight, Topic, MentorContext } from './mentor.ts'
 import { currentPrices } from './portfolio.ts'
 import type { Session } from './session.ts'
@@ -46,12 +46,12 @@ export function warning({
   const flags: { topic: Topic; text: string }[] = []
   const result = quote && compareTrade(quote, marks)
   if (result && result.difference / result.kept <= -quoteGap) {
+    const gap = pct(-result.difference / result.kept)
+    const shortfall =
+      !hidden && result.difference <= -0.01 ? money(-result.difference) + ' (' + gap + ')' : gap
     flags.push({
       topic: 'quote',
-      text:
-        'The quoted value is ' +
-        pct(-result.difference / result.kept) +
-        ' below the value you give up.',
+      text: 'At current prices, you’d get ' + shortfall + ' less than you give up.',
     })
   }
   const { holdings } = session
@@ -68,9 +68,18 @@ export function warning({
       marks,
     )
     if (after !== undefined && after >= concentration) {
+      const before = share(holdings, token.mint, marks)
       flags.push({
         topic: 'concentration',
-        text: token.symbol + ' would make up about ' + pct(after) + ' of your practice balance.',
+        text:
+          before && pct(before) !== pct(after)
+            ? token.symbol +
+              ' would go from ' +
+              pct(before) +
+              ' to about ' +
+              pct(after) +
+              ' of your practice balance.'
+            : token.symbol + ' would make up about ' + pct(after) + ' of your practice balance.',
       })
     }
     const last = session.trades.filter((t) => tradeMint(t) === token.mint).slice(0, 2)
@@ -80,7 +89,7 @@ export function warning({
     ) {
       flags.push({
         topic: 'repeated',
-        text: token.symbol + ' is below its market price at both of your last two buys.',
+        text: token.symbol + ' is priced lower than at your last two buys.',
       })
     }
   }
@@ -100,7 +109,7 @@ export function portfolioInsight(
   tokens: Record<string, Token>,
   home: boolean,
 ): Insight | undefined {
-  if (report.impact === undefined || report.profit === undefined) return
+  if (report.profit === undefined) return
   const positions = report.rows.filter((row) => row.mint !== USD)
   const total = report.start + report.profit
   const largest = positions
@@ -117,6 +126,8 @@ export function portfolioInsight(
       details: [money(largest.value!) + ' of ' + money(total) + ' at current prices.'],
     }
   }
+  // A missing price for a sold asset can block holding comparisons but not allocation.
+  if (report.impact === undefined) return
   // Split realized and open results when that explains more than another copy of the chart total.
   if (
     !home &&
@@ -126,11 +137,11 @@ export function portfolioInsight(
   ) {
     return {
       summary:
-        'Sales account for ' +
+        'Your P&L includes ' +
         signedMoney(report.realized) +
-        ' of your P&L. Open positions account for ' +
+        ' from sales and ' +
         signedMoney(report.open) +
-        '.',
+        ' from what you still own.',
       context: { topic: 'profit' },
       details: ['These add up to ' + signedMoney(report.profit) + ' since tracking started.'],
     }
@@ -164,46 +175,85 @@ export function portfolioInsight(
   }
 }
 
-export function tradeInsight(trade: Trade, difference: number, symbol: string): Insight {
-  const buy = trade.input === USD
-  const realized = trade.entry?.realized
-  const context = { reason: trade.intent?.reason, outcome: outcome(difference) }
-  if (!buy && realized !== undefined) {
-    return {
-      context: { ...context, topic: 'sale', side: 'sell' },
-      summary:
-        'Your realized result was ' +
-        signedMoney(realized) +
-        '. ' +
-        (Math.abs(difference) < 0.005
-          ? 'Holding would be even today.'
-          : 'Keeping ' +
-            symbol +
-            ' would be worth ' +
-            money(Math.abs(difference)) +
-            (difference < 0 ? ' more today.' : ' less today.')),
-    }
-  }
-  const before = trade.entry?.before
-  const after = trade.entry?.after
-  let summary = buy
-    ? 'What did you want to learn from this purchase?'
-    : 'What was your goal for this sale?'
-  if (before !== undefined && after !== undefined && pct(before) !== pct(after))
-    summary =
-      symbol + ' went from ' + pct(before) + ' to ' + pct(after) + ' of your practice balance.'
-  else if (trade.entry?.change != null && Math.abs(trade.entry.change) >= dailyMove)
-    summary =
-      'At the time of your trade, the daily price change was ' +
-      number(trade.entry.change, 1) +
-      '%.'
-  return {
-    summary,
-    context: { ...context, topic: buy ? 'purchase' : 'sale', side: buy ? 'buy' : 'sell' },
-  }
+const periods = { '1h': '1 hour', '24h': '24 hours', '7d': '7 days' } as const
+
+// Compare actual checks on this fill. Never substitute today's quote for a missing check.
+function timingChange(trade: Trade) {
+  const checks = horizons.flatMap(({ label }) => {
+    const delta = trade.checkpoints?.[label]?.difference
+    return delta !== undefined && Number.isFinite(delta) ? [{ label, delta }] : []
+  })
+  if (checks.length < 2) return
+  const first = checks[0]
+  const last = checks[checks.length - 1]
+  if (outcome(first.delta) === 'even' || outcome(last.delta) === 'even') return
+  if (outcome(first.delta) === outcome(last.delta)) return
+  const describe = ({ label, delta }: (typeof checks)[number]) =>
+    money(Math.abs(delta)) + (delta > 0 ? ' ahead' : ' behind') + ' after ' + periods[label]
+  return 'Compared with holding, this trade was ' + describe(first) + ' and ' + describe(last) + '.'
 }
 
-const periods = { '1h': '1 hour', '24h': '24 hours', '7d': '7 days' } as const
+export function tradeInsight(trade: Trade, difference: number, symbol: string): Insight {
+  const buy = trade.input === USD
+  const { realized, before, after, change } = trade.entry ?? {}
+  const reason = trade.intent?.reason
+  const context: MentorContext = {
+    reason,
+    outcome: outcome(difference),
+    topic: buy ? 'purchase' : 'sale',
+    side: buy ? 'buy' : 'sell',
+  }
+  const allocation =
+    before !== undefined && after !== undefined && pct(before) !== pct(after)
+      ? symbol + ' went from ' + pct(before) + ' to ' + pct(after) + ' of your practice balance.'
+      : undefined
+  const timing = timingChange(trade)
+  // For a reduction, the change in portfolio share answers the user's stated goal.
+  if (!buy && reason === 'reduce' && allocation)
+    return { context, summary: allocation, details: timing ? [timing] : undefined }
+  if (!buy && realized !== undefined) {
+    const holding =
+      context.outcome === 'even'
+        ? 'Holding would be even today.'
+        : 'Keeping ' +
+          symbol +
+          ' would be worth ' +
+          money(Math.abs(difference)) +
+          (difference < 0 ? ' more today.' : ' less today.')
+    return {
+      context,
+      summary: 'Your result when you sold was ' + signedMoney(realized) + '. ' + holding,
+      details: timing ? [timing] : undefined,
+    }
+  }
+  // A historical reversal says nothing about the trade's current outcome.
+  if (timing) return { summary: timing, context: { topic: 'timing', side: context.side, reason } }
+  if (
+    change != null &&
+    Number.isFinite(change) &&
+    (Math.abs(change) >= dailyMove || reason === 'momentum' || reason === 'dip')
+  ) {
+    const move = number(Math.abs(change), 1)
+    return {
+      summary:
+        'When you traded ' +
+        symbol +
+        ', its 24h change was ' +
+        (move === '0' ? '' : change > 0 ? '+' : '−') +
+        move +
+        '%.',
+      context,
+    }
+  }
+  return {
+    summary:
+      allocation ??
+      (buy
+        ? 'This compares your original purchase with keeping the USDC you spent.'
+        : 'This compares the USDC you received with keeping the tokens you sold.'),
+    context,
+  }
+}
 
 // Require five observations of the same side and horizon, and a clear majority.
 // Even results count toward the denominator. Missing observations never do.
@@ -230,14 +280,12 @@ function outcomePattern(
     const ahead = marked.filter((t) => difference(t, label)! >= 0.005).length
     const count = Math.max(behind, ahead)
     if (count < marked.length * 0.7) continue
-    const details = [
-      marked.length +
-        ' of ' +
-        group.length +
-        ' matching trades had a ' +
-        label +
-        ' check. Each compares the original amounts, ignoring later trades.',
-    ]
+    const details: string[] = []
+    // The headline already gives the sample size. Only call out gaps in coverage.
+    if (marked.length !== group.length)
+      details.push(
+        marked.length + ' of ' + group.length + ' matching trades had a ' + label + ' check.',
+      )
     // Look for an early lead that faded on those same trades.
     if (label !== '1h' && behind > ahead) {
       const paired = marked.filter((t) => Number.isFinite(difference(t, '1h')))
@@ -246,17 +294,19 @@ function outcomePattern(
       )
       if (paired.length >= 5 && reversed.length >= paired.length * 0.7)
         details.push(
-          'Of the ' +
-            paired.length +
-            ' with both checks, ' +
-            reversed.length +
-            ' were ahead after 1 hour but behind after ' +
-            periods[label] +
-            '. How early did you judge the result?',
+          reversed.length === marked.length
+            ? 'All ' + marked.length + ' were ahead after 1 hour.'
+            : 'Of the ' +
+                paired.length +
+                ' with both checks, ' +
+                reversed.length +
+                ' were ahead after 1 hour but behind after ' +
+                periods[label] +
+                '.',
         )
     }
     if (rising) details.push('The token had risen at least 20% in a day before each buy.')
-    if (side === 'sell')
+    if (side === 'sell' && behind > ahead)
       details.push('A sale can meet your goal even if keeping the tokens was worth more later.')
     return {
       summary:
@@ -316,7 +366,7 @@ export function comparisonInsight(
   tokens: Record<string, Token>,
 ): Insight | undefined {
   const { allocations, points, leftDrop, rightDrop } = comparison
-  if (points.length >= 3 && Math.abs(leftDrop - rightDrop) >= 0.01) {
+  if (points.filter((p) => !p.estimatedXO).length >= 3 && Math.abs(leftDrop - rightDrop) >= 0.01) {
     return {
       summary:
         'The biggest observed drop was ' +
@@ -388,6 +438,6 @@ export function walletInsight(
     details: [
       'The difference is worth ' + money(Math.abs(largest.difference)) + ' at the current price.',
     ],
-    context: { topic: 'exposure' },
+    context: { topic: 'wallet' },
   }
 }

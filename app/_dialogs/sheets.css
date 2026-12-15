@@ -37,7 +37,7 @@ dialog .row:not(:has(.coin)) {
   min-height: 56px;
 }
 dialog section > .row + .row,
-dialog .summary + .summary {
+dialog section > .summary + .summary {
   margin-top: -14px;
 }
 dialog .summary {

@@ -17,11 +17,11 @@ export async function register(db: D1Database, mints: string[], now: number) {
       .bind(today, today, list),
     db
       .prepare(
-        `INSERT INTO registry(mint, seen)
-      SELECT value, ? FROM json_each(?) WHERE value NOT IN (SELECT mint FROM registry)
+        `INSERT INTO registry(mint, seen, started)
+      SELECT value, ?, ? FROM json_each(?) WHERE value NOT IN (SELECT mint FROM registry)
       LIMIT max(0, ? - (SELECT count(*) FROM registry))`,
       )
-      .bind(today, list, capacity),
+      .bind(today, now, list, capacity),
   ])
 }
 
@@ -57,6 +57,7 @@ export async function history(
   mints: string[],
   from: number,
   before: number,
+  chart = false,
 ): Promise<PricePage> {
   // Project just these mints inside D1. No other tokens leave the database.
   const paths = mints.map(() => '?').join(',')
@@ -71,8 +72,28 @@ export async function history(
     .all<{ slot: number; observed: number; marks: string }>()
   const more = results.length > pageSize
   if (more) results.pop()
+  const rows: PricePage['rows'] = results.map(({ observed, marks }) => [
+    observed,
+    JSON.parse(marks),
+  ])
+  // Journal requests must only ever see original observations.
+  if (chart && rows.length) {
+    const { results: estimates } = await db
+      .prepare(
+        `SELECT slot, mint, sampled, usd FROM chart_prices
+         WHERE slot BETWEEN ? AND ? AND mint IN (${paths})`,
+      )
+      .bind(results.at(-1)!.slot, results[0].slot, ...mints)
+      .all<{ slot: number; mint: string; sampled: number; usd: number }>()
+    const bySlot = new Map(results.map(({ slot }, i) => [slot, rows[i]]))
+    for (const { slot, mint, sampled, usd } of estimates) {
+      const row = bySlot.get(slot)
+      if (!row || sampled > row[0] || row[0] - sampled >= 300_000) continue
+      row[1][mints.indexOf(mint)] ??= usd
+    }
+  }
   return {
-    rows: results.map(({ observed, marks }) => [observed, JSON.parse(marks)]),
+    rows,
     before: more ? results.at(-1)!.slot : undefined,
   }
 }

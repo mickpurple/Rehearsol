@@ -1,10 +1,16 @@
-import { chain, coin, valid, jupiter } from './providers'
-import { core, known, type Token, type Prices } from './tokens'
+import { RateLimit } from './quota.ts'
+import { chain, coin, valid, jupiter } from './providers.ts'
+import { core, known, type Token, type Prices } from './tokens.ts'
 function numeric(v: unknown) {
   return v != null && Number.isFinite(Number(v)) ? Number(v) : null
 }
 export async function pricesFor(extra: string[]): Promise<Prices> {
   const result: Prices = {}
+  let limited: RateLimit | undefined
+  function unavailable(error: unknown) {
+    if (error instanceof RateLimit) limited = error
+    return null
+  }
   const list = Array.from(new Set([...core.map((t) => t.mint), ...extra])).sort()
   const chunks = Array.from({ length: Math.ceil(list.length / 30) }, (_, i) =>
     list.slice(i * 30, i * 30 + 30),
@@ -14,20 +20,24 @@ export async function pricesFor(extra: string[]): Promise<Prices> {
       'simple/price?ids=' +
         core.map((t) => t.id).join(',') +
         '&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true',
-    ).catch(() => null),
+    ).catch(unavailable),
     ...chunks.map((group) =>
       chain(
         'simple/networks/solana/token_price/' +
           group.join(',') +
           '?include_24hr_price_change=true&include_24hr_vol=true&include_total_reserve_in_usd=true&include_last_trade_timestamp=true',
-      ).catch(() => null),
+      ).catch(unavailable),
     ),
   ])
   for (const mint of list) {
     const onchain = groups.find((g) => g?.data?.attributes?.token_prices?.[mint])
     const a = onchain?.data?.attributes
     const p = standard?.[known[mint]?.id || '']
-    const fresh = p?.usd > 0 && p.last_updated_at * 1000 > Date.now() - 5 * 60000
+    const fresh =
+      Number.isFinite(p?.usd) &&
+      p.usd > 0 &&
+      p.last_updated_at * 1000 <= Date.now() + 5000 &&
+      p.last_updated_at * 1000 > Date.now() - 5 * 60000
     const usd = fresh ? p.usd : numeric(a?.token_prices?.[mint])
     if (!(usd > 0)) continue
     result[mint] = {
@@ -41,22 +51,27 @@ export async function pricesFor(extra: string[]): Promise<Prices> {
   }
   // Fill only the gaps left by CoinGecko and GeckoTerminal.
   const missing = list.filter((m) => !result[m])
-  for (let i = 0; i < missing.length; i += 50) {
-    const mints = missing.slice(i, i + 50)
-    const alt = await jupiter('price/v3?ids=' + mints.join(',')).catch(() => null)
-    if (!alt) continue
-    for (const mint of mints) {
-      const p = alt.data?.[mint]
-      if (!(p?.usdPrice > 0)) continue
-      result[mint] = {
-        usd: p.usdPrice,
-        change: numeric(p.priceChange24h),
-        time: alt.fetchedAt,
-        source: 'Jupiter',
-        liquidity: numeric(p.liquidity) ?? undefined,
+  const batches = Array.from({ length: Math.ceil(missing.length / 50) }, (_, i) =>
+    missing.slice(i * 50, i * 50 + 50),
+  )
+  await Promise.all(
+    batches.map(async (mints) => {
+      const alt = await jupiter('price/v3?ids=' + mints.join(',')).catch(unavailable)
+      if (!alt) return
+      for (const mint of mints) {
+        const p = alt.data?.[mint]
+        if (!Number.isFinite(p?.usdPrice) || !(p.usdPrice > 0)) continue
+        result[mint] = {
+          usd: p.usdPrice,
+          change: numeric(p.priceChange24h),
+          time: alt.fetchedAt,
+          source: 'Jupiter',
+          liquidity: numeric(p.liquidity) ?? undefined,
+        }
       }
-    }
-  }
+    }),
+  )
+  if (limited && !Object.keys(result).length) throw limited
   return result
 }
 type Meta = {

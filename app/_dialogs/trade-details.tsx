@@ -87,7 +87,11 @@ export function TradeDetails({ nav, portfolio, trade, token }: Props) {
               {intent.note && <p>{intent.note}</p>}
             </div>
           )}
-          {result && <MentorCard insight={tradeInsight(trade, result.difference, token.symbol)} />}
+          {result && (
+            <MentorCard
+              insight={tradeInsight({ ...trade, checkpoints }, result.difference, token.symbol)}
+            />
+          )}
           <div className="summary">
             Trade price per {token.symbol}
             <b>{quantity(fillPrice)} USDC</b>

@@ -39,7 +39,7 @@ export async function GET(req: Request) {
       query.ttl,
     )
     return respond(tokenSeries(series.data.attributes.ohlcv_list, selected, true, Date.now()))
-  } catch {
-    return error('Chart unavailable.')
+  } catch (cause) {
+    return error('Chart unavailable.', 503, cause)
   }
 }

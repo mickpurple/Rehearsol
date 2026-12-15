@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { historyWindow, loadHistory, trackingMints, withHistory } from '../lib/history.ts'
+import {
+  historyWindow,
+  loadHistory,
+  recoverCheckpoints,
+  trackingMints,
+  withHistory,
+} from '../lib/history.ts'
+import { analyze, openLedger } from '../lib/analysis.ts'
 import { interval, hour, day } from '../lib/history-api.ts'
 import { timeline } from '../lib/timeline.ts'
 import { newBook, resetPractice } from '../lib/portfolios.ts'
@@ -8,6 +15,7 @@ import { comparePractices } from '../lib/compare-practices.ts'
 import { SOL, USD, core } from '../lib/tokens.ts'
 
 const start = 20000 * day
+const xo = 'xoUSDq85Rjsb6SbUwJyreFgeWQvxdkT7R3c3g7s6p5Y'
 const time = (i) => start + i * interval
 const snapshot = (i) => ({ time: time(i), prices: { [SOL]: 120, [USD]: 1 } })
 const practice = () => ({
@@ -59,6 +67,80 @@ test('a buy and partial sale use their actual fill boundaries, leaving wallet po
     different.ticks.slice(1, -1).map((t) => t.practice),
     [1020, 998, 998, 1019.2, 1019.2],
   )
+})
+
+test('only XO Cash falls back to $1 in missing history, leaving live P&L and wallet samples alone', () => {
+  const holdings = { [xo]: 2.5, [SOL]: 1 }
+  const prices = { [xo]: { usd: 0.96 }, [SOL]: { usd: 120 } }
+  const p = {
+    ...practice(),
+    trades: [],
+    holdings,
+    ledger: openLedger(holdings, { ...prices, [xo]: { usd: 1.04 } }, start, 'copy'),
+  }
+  const missing = snapshot(1)
+  const original = structuredClone(p)
+  const result = withHistory(p, [
+    missing,
+    { time: time(2), prices: { [SOL]: 120, [xo]: 0.8 } },
+    { time: time(3), prices: {} },
+  ])
+  assert.deepEqual(
+    result.ticks.slice(1, -1).map((t) => [t.practice, t.held, t.estimatedXO]),
+    [
+      [122.5, 122.5, true],
+      [122, 122, false],
+    ],
+  )
+  assert.deepEqual(
+    result.ticks.filter((t) => t.wallet !== undefined),
+    p.ticks,
+  )
+  assert.deepEqual(p, original)
+  assert.equal(missing.prices[xo], undefined)
+  assert.deepEqual(analyze(result, prices), analyze(p, prices))
+  assert.equal(analyze(result, { [SOL]: prices[SOL] }).profit, undefined)
+  const lookalike = { ...p, holdings: { [xo.slice(0, -1) + 'Z']: 2.5 } }
+  assert.equal(withHistory(lookalike, [missing]), lookalike)
+})
+
+test('XO estimates follow the actual sale boundary and never supply a trade checkpoint', () => {
+  const trade = { input: xo, output: USD, amount: 2.5, received: 2.4, filledAt: time(2) }
+  const p = {
+    ...practice(),
+    trades: [trade],
+    holdings: { [USD]: 2.4 },
+    ledger: { since: start, positions: { [xo]: { openingUnits: 2.5 } } },
+  }
+  const points = [snapshot(1), snapshot(3), { time: time(2) + hour, prices: { [USD]: 1 } }]
+  const result = withHistory(p, points)
+  assert.deepEqual(
+    result.ticks.slice(1, -1).map((t) => [t.practice, t.held, t.estimatedXO]),
+    [
+      [2.5, 2.5, true],
+      [2.4, 2.5, false],
+    ],
+  )
+  const book = { portfolios: [p] }
+  assert.equal(recoverCheckpoints(book, points, time(2) + hour), book)
+})
+
+test('estimated XO values can appear between measured comparisons without changing returns or drawdown', () => {
+  const a = {
+    ...practice(),
+    holdings: { [USD]: 100 },
+    ticks: [0, 1, 2, 3].map((i) => ({ time: time(i), practice: 100 })),
+  }
+  const b = {
+    ...a,
+    id: 'peer',
+    ticks: a.ticks.map((t, i) => (i % 2 ? t : { ...t, practice: 50, estimatedXO: true })),
+  }
+  const report = comparePractices(a, b, { [USD]: { usd: 1, time: time(3) } }, time(3))
+  assert.equal(report.first.time, time(1))
+  assert.equal(report.points[1].estimatedXO, true)
+  assert.equal(report.delta, 0)
+  assert.equal(report.rightDrop, 0)
 })
 
 test('never value a missing token at zero or replace dense local marks', () => {

@@ -13,6 +13,7 @@ export function PriceRow({
   price,
   quantity,
   hidden = false,
+  refreshing,
   retry,
   saved,
   metric,
@@ -23,6 +24,7 @@ export function PriceRow({
   price?: Price
   quantity?: number
   hidden?: boolean
+  refreshing: boolean
   retry?: number
   saved?: boolean
   metric?: Sort
@@ -58,7 +60,7 @@ export function PriceRow({
         <Sparkline mint={token.mint} retry={retry} />
       )}
       <span className="right">
-        <b>{amount}</b>
+        {price ? <b>{amount}</b> : <small>{refreshing ? 'Updating…' : 'No price'}</small>}
         {!hidden && profit !== undefined && <small>{signedMoney(profit)} P&amp;L</small>}
         {metric === 'volume' || metric === 'liquidity' ? (
           <small>{price?.[metric] != null ? money(price[metric]) : '—'}</small>
@@ -81,6 +83,7 @@ export function Discovery({
   prices,
   session,
   picking = false,
+  refreshing,
   retry,
   onSelect,
 }: {
@@ -88,10 +91,12 @@ export function Discovery({
   prices: Prices
   session: Session
   picking?: boolean
+  refreshing: boolean
   retry?: number
   onSelect: (token: Token) => void
 }) {
-  const { query, category, message, results, search, sort, setSort } = discovery
+  const { query, category, message, loading, retrySearch, results, search, sort, setSort } =
+    discovery
   const term = query.toLowerCase().trim()
   const saved = session.watchlist ?? []
   const local = (category === 'watchlist' ? saved : core).filter(
@@ -119,6 +124,7 @@ export function Discovery({
         key={token.mint}
         token={token}
         price={prices[token.mint]}
+        refreshing={refreshing}
         saved={category !== 'watchlist' && saved.some((item) => item.mint === token.mint)}
         metric={sort}
         retry={term ? undefined : retry}
@@ -188,14 +194,33 @@ export function Discovery({
           <div className="group markets">
             {sortTokens([...byMint.values()], prices, sort).map(row)}
           </div>
-          {message || !byMint.size ? (
+          {loading ? (
+            <div role="status" className="note">
+              Searching Solana…
+              {!byMint.size && (
+                <div className="group searchSkeleton" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              )}
+            </div>
+          ) : message ? (
+            <div role="alert" className="warn searchFailure">
+              {message}
+              <button className="link" onClick={retrySearch}>
+                Retry search
+              </button>
+            </div>
+          ) : !byMint.size ? (
             <p role="status" className="note">
-              {message ||
-                (category === 'watchlist'
+              {term.length === 1 && category !== 'watchlist'
+                ? 'Enter at least two characters to search Solana.'
+                : category === 'watchlist'
                   ? 'No matches in your watchlist.'
                   : category === 'new'
                     ? 'No new pools available.'
-                    : 'No matches. Try a full Solana mint address.')}
+                    : 'No matches. Try a full Solana mint address.'}
             </p>
           ) : null}
           {!!recent.length && (

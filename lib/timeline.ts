@@ -21,6 +21,28 @@ export function timeline(times: number[], steps?: (number | undefined)[], tolera
   return segments
 }
 
+// Split a line at missing values without moving its points on the shared time axis.
+export function lineSegments(segments: Position[][], values: (number | undefined)[]) {
+  type Point = Position & { value: number }
+  const lines: Point[][] = []
+  for (const segment of segments) {
+    let line: Point[] | undefined
+    for (const point of segment) {
+      const value = values[point.index]
+      if (value === undefined) {
+        line = undefined
+        continue
+      }
+      if (!line) {
+        line = []
+        lines.push(line)
+      }
+      line.push({ ...point, value })
+    }
+  }
+  return lines
+}
+
 // Fill the existing bar slots only between observations in the same segment.
 export function timelineBars(values: number[], segments: Position[][], count: number) {
   const bars = Array<number | null>(count).fill(null)

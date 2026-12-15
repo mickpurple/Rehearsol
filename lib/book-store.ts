@@ -1,3 +1,4 @@
+import type { Session } from './session.ts'
 import { newBook, restoreBook, type Book } from './portfolios.ts'
 
 export type Change = (book: Book) => Book
@@ -31,9 +32,9 @@ function openDatabase() {
 
 // IndexedDB serializes read/write transactions on this store across tabs.
 // The change must be synchronous. Wait for commit before updating the UI.
-export async function transactBook(action: Change | 'open' | 'read') {
+export async function transactBook(action: Change | { initial: Session } | 'open' | 'read') {
   const db = await openDatabase()
-  return new Promise<{ book: Book; changed: boolean }>((resolve, reject) => {
+  return new Promise<{ book: Book; changed: boolean; firstVisit: boolean }>((resolve, reject) => {
     const transaction =
       action === 'read'
         ? db.transaction(storeName, 'readonly')
@@ -42,6 +43,7 @@ export async function transactBook(action: Change | 'open' | 'read') {
     const request = store.get(key)
     let book: Book
     let changed = false
+    let firstVisit = false
     let migrated: string | null = null
     let failure: unknown
     transaction.onabort = () => reject(failure ?? transaction.error)
@@ -55,15 +57,23 @@ export async function transactBook(action: Change | 'open' | 'read') {
           // The committed browser database is already authoritative.
         }
       }
-      resolve({ book, changed })
+      resolve({ book, changed, firstVisit })
     }
     request.onsuccess = () => {
       try {
         if (request.result === undefined) {
-          if (action !== 'open') throw Error('Saved portfolios unavailable. Reload to continue.')
+          if (action !== 'open' && typeof action !== 'object')
+            throw Error('Saved portfolios unavailable. Reload to continue.')
           migrated = localStorage.getItem(key) ?? localStorage.getItem(legacy)
-          book = migrated === null ? newBook() : restoreBook(migrated)
-          changed = true
+          // Leave storage empty until setup commits. A competing setup sees the winner below.
+          if (migrated !== null) book = restoreBook(migrated)
+          else if (typeof action === 'object')
+            book = { ...newBook(action.initial), firstTradePrompt: true }
+          else {
+            firstVisit = true
+            book = newBook()
+          }
+          changed = !firstVisit
         } else {
           const latest = restoreBook(request.result)
           book = typeof action === 'function' ? action(latest) : latest

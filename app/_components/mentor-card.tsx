@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Info } from 'lucide-react'
-import { intentQuestions, lessons, type Insight, type Reflection } from '@/lib/mentor'
+import { reflectionFor, type Insight, type Reflection } from '@/lib/mentor'
 import { Spark } from './ui'
 
 type Props = { insight?: Insight; warning?: boolean }
@@ -24,9 +24,7 @@ function Disclosure({
   const element = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [reply, setReply] = useState<Reflection | null>()
-  const { topic, reason } = insight.context
-  const [explanation, prompt] = lessons[topic]
-  const question = reason && !warning ? intentQuestions[reason] : prompt
+  const { explanation, question } = reply ?? reflectionFor(insight.context)
 
   useEffect(() => {
     if (open) element.current?.scrollIntoView({ block: 'nearest' })
@@ -69,8 +67,8 @@ function Disclosure({
           {insight.details?.map((text) => (
             <p key={text}>{text}</p>
           ))}
-          <p>{reply?.explanation ?? explanation}</p>
-          <strong>{reply?.question ?? question}</strong>
+          <p>{explanation}</p>
+          <strong>{question}</strong>
           {reply && <small>AI explanation · Check against your practice data</small>}
         </div>
       )}

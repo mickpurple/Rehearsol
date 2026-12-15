@@ -53,6 +53,9 @@ test('concurrent confirmations and stale resets preserve committed trades across
   const tabs = await Promise.all([context.newPage(), context.newPage()])
   const [a, b] = tabs
   await Promise.all(tabs.map((p) => p.goto(url)))
+  await button(a, 'Start with virtual money').click()
+  await button(a, 'Start practicing').click()
+  await button(b, 'Practice trade').waitFor()
   await Promise.all([review(a, 100), review(b, 200)])
   await Promise.all(tabs.map(confirm))
   await Promise.all(tabs.map((p) => dialog(p).waitFor({ state: 'hidden' })))

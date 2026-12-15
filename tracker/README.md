@@ -42,10 +42,36 @@ npx wrangler@4.173.1 d1 execute rehearsol-prices --remote --command "SELECT slot
 
 To pause collection, remove the cron trigger in Cloudflare or deploy with `triggers.crons` set to an empty array. A later deploy with the original schedule restores it. Removing the Next.js connection alone leaves the Worker running.
 
+## Recover chart prices
+
+From the repository root with Node 24, audit all registered mints with the read-only command below. This uses the configured Worker and never reads browser portfolios. The authenticated Worker routes are private to operators.
+
+```sh
+node --env-file=.env.local tracker/audit.mjs
+```
+
+The report covers 24 hours of completed four-minute slots. `missing` counts absent prices in existing snapshots since registration. Skipped collector runs are reported separately after the first available slot. For legacy mints migration 0003 uses the first known price, or the whole window when there has never been a price.
+
+At minute 17 of each UTC hour, the Worker checks all active mints and tries up to four with missing data, least recently attempted first. It waits six hours before retrying a mint. Each attempt uses one [historical chart request](https://docs.coingecko.com/reference/contract-address-market-chart) and, if empty or unavailable, one [onchain candle request](https://docs.coingecko.com/reference/token-ohlcv-token-address). Only completed five-minute candles with positive volume qualify. Scheduled recovery uses at most 192 CoinGecko requests per day. With production approval, append `--recover` to run one extra batch under the same cooldown.
+
+The four-minute collector retries missing core coins through [CoinGecko Simple Price](https://docs.coingecko.com/reference/simple-price). For up to five missing non-core tokens per run, it requests one [Jupiter batch](https://developers.jup.ag/docs/price) and checks each [Solana block time](https://solana.com/docs/rpc/http/getblocktime). Unavailable or stale quotes leave gaps. These supplemental quotes use the chart table only.
+
+Append `--probe` to the audit command to check fallback availability from the Worker without writing prices. The default [PublicNode mainnet RPC](https://solana.publicnode.com/) receives only block numbers. The optional Worker secret `SOLANA_RPC_URL` overrides it.
+
+For a one-off manual import of a [core symbol](../lib/tokens.ts), generate and inspect the SQL before applying it.
+
+```sh
+node --env-file=.env.local tracker/recover.mjs USDC > /tmp/rehearsol-usdc.sql
+cd tracker
+npx wrangler@4.173.1 d1 execute rehearsol-prices --local --file /tmp/rehearsol-usdc.sql
+```
+
+Use `--remote` only with production approval. The generator uses one [historical chart request](https://docs.coingecko.com/reference/coins-id-market-chart) per coin. The import matches existing snapshots to the latest preceding sample under five minutes old and skips existing prices. Repeating it preserves prior results. Only chart requests opt in. Deleting a snapshot also removes its estimates.
+
 ## Limits and data
 
 - Next.js registers up to 96 priced practice and opening mints per browser request. D1 stores each mint and its last registration day. Registrations expire after 90 days without renewal. There are 1,000 shared slots. New mints beyond capacity wait for space and another registration.
-- Each scheduled run uses one call per 100 registered mints, rounded up. Budget 10,800 calls per active batch per 30 days, up to 108,000 at capacity, plus the app's normal traffic. Monitor [provider usage](https://docs.coingecko.com/reference/api-usage), [Worker CPU](https://developers.cloudflare.com/workers/platform/limits/) and [D1 reads and storage](https://developers.cloudflare.com/d1/platform/pricing/). On Workers Free check CPU against 10 ms per invocation, especially as batches grow. Apply shared rate limits to public Next.js routes before launch.
-- The Worker merges successful batches into one D1 row per run. Hourly cleanup keeps full detail for seven days, then the first snapshot per UTC hour through 90 days, then one per UTC day. A missing mint in a retained snapshot stays missing.
+- Budget 10,800 calls per 30 days per 100 registered mints rounded up, plus at most 10,800 total for the shared fallback. Monitor [provider usage](https://docs.coingecko.com/reference/api-usage), [Worker CPU](https://developers.cloudflare.com/workers/platform/limits/) and [D1 reads and storage](https://developers.cloudflare.com/d1/platform/pricing/).
+- The Worker merges successful batches into one D1 row per run. Hourly cleanup keeps full detail for seven days, then the first snapshot per UTC hour through 90 days, then one per UTC day.
 - Times describe price observations. CoinGecko may omit last-trade times. When present, trades five minutes old or older are excluded. Onchain prices may differ from foreground prices sourced from other markets.
 - The browser requests mints and a rounded time range. The tracker has no wallet addresses, portfolio IDs, quantities, notes or fills. Practice chart overlays require known holdings. Wallet observations stay local. For missing journal checks the browser separately looks up both trade mints, including sold assets. Only a retained snapshot with both prices in the five-minute window qualifies. Registration delays, collection gaps and hourly or daily compaction can leave checks unavailable.

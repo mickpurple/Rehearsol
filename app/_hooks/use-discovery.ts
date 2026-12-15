@@ -11,6 +11,8 @@ export function useDiscovery(active: boolean, retry: number) {
   const [category, setCategory] = useState<Category>('popular')
   const [sort, setSort] = useState<Sort>('default')
   const [results, setResults] = useState<Token[]>([])
+  const [attempt, setAttempt] = useState(0)
+  const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
 
   function search(text: string, next: Category = 'popular') {
@@ -27,16 +29,21 @@ export function useDiscovery(active: boolean, retry: number) {
     const term = query.trim()
     setResults([])
     setMessage('')
+    setLoading(false)
     if (!active || category === 'watchlist' || (category === 'popular' && term.length < 2)) return
 
     // Wait for a pause in typing and ignore responses to older searches.
-    let cancelled = false
-    setMessage('Searching Solana…')
+    const controller = new AbortController()
+    setLoading(true)
     const timer = setTimeout(async () => {
       try {
         const params = category === 'new' ? 'category=new' : 'q=' + encodeURIComponent(term)
-        const items = await request<Token[]>('/api/discover?' + params)
-        if (cancelled) return
+        const items = await request<Token[]>(
+          '/api/discover?' + params,
+          undefined,
+          controller.signal,
+        )
+        if (controller.signal.aborted) return
         // A new pool can contain a long-established token.
         setResults(
           category === 'new'
@@ -45,14 +52,27 @@ export function useDiscovery(active: boolean, retry: number) {
         )
         setMessage('')
       } catch (error) {
-        if (!cancelled) setMessage(errText(error))
+        if (!controller.signal.aborted) setMessage(errText(error))
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
       }
     }, 400)
     return () => {
-      cancelled = true
+      controller.abort()
       clearTimeout(timer)
     }
-  }, [active, query, category, retry])
+  }, [active, query, category, retry, attempt])
 
-  return { active, query, category, sort, setSort, results, message, search }
+  return {
+    active,
+    query,
+    category,
+    sort,
+    setSort,
+    results,
+    message,
+    search,
+    loading,
+    retrySearch: () => setAttempt((n) => n + 1),
+  }
 }

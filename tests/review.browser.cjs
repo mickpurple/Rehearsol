@@ -76,7 +76,9 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     )
     const book = newBook({
       ...practice,
-      ticks,
+      ticks: ticks.map((tick, i) =>
+        i >= 10 && i < 26 ? { ...tick, [linked ? 'wallet' : 'held']: undefined } : tick,
+      ),
       wallet: linked ? wallet : undefined,
       mirror: linked ? wallet.address : undefined,
     })
@@ -107,6 +109,30 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     assert.equal(await button('If held').count(), Number(linked || multiple))
     assert.equal(await page.locator('.balance').textContent(), linked ? '+$107.10' : '+$36.10')
     await page.evaluate(() => document.fonts.ready)
+    // The same price history spans the entire chart, even across a benchmark gap.
+    const chart = page.locator('svg.chart')
+    const slider = page.getByRole('slider')
+    const comparison = linked ? 'My wallet' : 'If held'
+    for (const range of ['24H', '7D', '30D', 'All']) {
+      await button(range).tap()
+      assert.equal(await chart.locator('.practiceLine polyline').count(), 1)
+      assert.equal(await chart.locator('.watchLine polyline').count(), 2)
+      assert.doesNotMatch(await chart.innerHTML(), /NaN|undefined/)
+      await slider.tap()
+      assert.match(
+        await slider.getAttribute('aria-valuetext'),
+        new RegExp('Practice .*' + comparison + ' unavailable'),
+      )
+      assert.equal(await chart.locator('g:has(> line) .watchLine circle').count(), 0)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+      if (process.env.REVIEW_PREVIEW && range === 'All')
+        await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/gap-' + width + '.png' })
+      await slider.press('Home')
+      assert.match(await slider.getAttribute('aria-valuetext'), /Practice .*\$1,174/)
+      assert.equal(await chart.locator('g:has(> line) .watchLine circle').count(), 1)
+      await slider.press('Escape')
+    }
+    await slider.blur()
     if (process.env.REVIEW_PREVIEW)
       await page.screenshot({
         path: process.env.REVIEW_PREVIEW + '/' + linked + '-' + multiple + '.png',

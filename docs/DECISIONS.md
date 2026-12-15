@@ -65,3 +65,19 @@ Implemented 2026-12-14. Saving entire in-memory snapshots could overwrite anothe
 ### ADR-011 · Collect shared prices and reconstruct practice charts locally
 
 Implemented 2026-12-14. The owner chose Cloudflare Workers and D1 for frequent collection at low cost. Batching mints across portfolios limits provider calls and avoids storing user balances. The browser can reconstruct past values only where both observed prices and retained fills support them. This adds a separate deployment and cannot recover earlier unobserved prices or wallet transfers.
+
+### ADR-012 · Count provider calls across frontend instances
+
+Implemented 2026-12-14. Local counters reset on cold starts and cannot coordinate separate instances. Optional shared Redis counters enforce minute and day budgets after caching and before each provider request. Only provider names and time windows enter Redis. A configured store outage blocks uncached calls to protect paid access. The existing tracker and D1 schema stay independent.
+
+### ADR-013 · Separate historical chart prices from observed trade outcomes
+
+Implemented 2026-12-15. CoinGecko Onchain returned null for USDC while its standard feed had a fresh quote. The [Worker](../tracker/worker.ts) retries missing core coins together, costing at most one extra call per run. Extending ADR-011, historical samples less than five minutes old can fill missing prices in existing chart slots. A separate table and explicit chart request keep these estimates out of trade checkpoints. Missing slots and unavailable tokens still leave gaps.
+
+### ADR-014 · Audit the full registry and limit recovery requests
+
+Implemented 2026-12-15. Starting from snapshots alone misses tokens that never received prices. The [hourly audit](../tracker/recovery.ts) checks a rolling day, so a delayed run can retry recent gaps. Request caps and a cooldown limit provider usage but can leave gaps under heavy load. Missing non-core prices can use a [Jupiter quote](../tracker/alternate.ts) with a verified Solana block time for charts only. Wallet comparisons still require paired wallet observations.
+
+### ADR-015 · Estimate XO Cash only in historical charts
+
+Implemented 2026-12-15. Missing XO prices blocked entire practice valuations. The owner chose a $1 fallback for that mint alone when an existing snapshot lacks a price. Chart inspection uses the same presentation for all points, so deviations from $1 can be hidden. Estimates cannot set a portfolio comparison baseline, determine a drawdown or change P&L.

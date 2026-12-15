@@ -42,6 +42,8 @@ test('Explore requests ranges on demand and reuses them across gestures, races a
       .first()
       .click()
   await page.goto('http://127.0.0.1:' + Number(process.argv[2] || 3210))
+  await button('Start with virtual money').click()
+  await button('Start practicing').click()
   await button('Explore').click()
   await page.locator('.sparkline path').first().waitFor()
   assert.deepEqual(requests, [])

@@ -3,7 +3,7 @@ import { patternInsight } from '@/lib/insights'
 import { MentorCard } from '../_components/mentor-card'
 import type { ScreenProps } from '../_components/screen'
 import { TradeList } from '../_components/trade-list'
-import { Rings } from '../_components/ui'
+import { Rings, Spark } from '../_components/ui'
 
 export function Decisions({ nav, portfolio, empty }: ScreenProps & { empty: boolean }) {
   const { trades } = portfolio.session
@@ -30,7 +30,7 @@ export function Decisions({ nav, portfolio, empty }: ScreenProps & { empty: bool
 function FirstTrade({ nav }: Pick<ScreenProps, 'nav'>) {
   return (
     <div className="empty">
-      <Rings />
+      <Spark />
       <h2>What if you just held?</h2>
       <p>Make a practice trade to see how it compares with keeping what you started with.</p>
       <button className="primary wide" onClick={() => nav.go('Explore', false)}>

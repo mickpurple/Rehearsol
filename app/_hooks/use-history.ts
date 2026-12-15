@@ -11,13 +11,7 @@ import {
 import type { Book } from '@/lib/portfolios'
 import { request } from '@/lib/request'
 
-// Run independently of chart requests, including when live pricing is offline.
-export function useCheckpointRecovery(
-  book: Book,
-  retry: number,
-  now: number,
-  save: ReturnType<typeof useSession>['save'],
-) {
+function useVisit() {
   const [visit, setVisit] = useState(0)
   useEffect(() => {
     const resume = () => {
@@ -30,6 +24,17 @@ export function useCheckpointRecovery(
       window.removeEventListener('online', resume)
     }
   }, [])
+  return visit
+}
+
+// Run independently of chart requests, including when live pricing is offline.
+export function useCheckpointRecovery(
+  book: Book,
+  retry: number,
+  now: number,
+  save: ReturnType<typeof useSession>['save'],
+) {
+  const visit = useVisit()
   const key = JSON.stringify(checkpointWindow(book, now))
   useEffect(() => {
     if (!key) return
@@ -49,6 +54,8 @@ export function useCheckpointRecovery(
 // The saved book is always the source of truth. Only decorate the view used
 // for charts, so a delayed response cannot write into a reset or deleted book.
 export function useHistory(book: Book, retry: number) {
+  // Repairs can arrive while the tab is away without changing the saved book.
+  const visit = useVisit()
   const [snapshots, setSnapshots] = useState<Snapshot[]>([])
   const key = useMemo(() => JSON.stringify(historyWindow(book)), [book])
 
@@ -58,7 +65,9 @@ export function useHistory(book: Book, retry: number) {
       return
     }
     const controller = new AbortController()
-    loadHistory(JSON.parse(key), (query) => request('/api/history', query, controller.signal))
+    loadHistory(JSON.parse(key), (query) =>
+      request('/api/history?chart=1', query, controller.signal),
+    )
       .then((points) => {
         if (!controller.signal.aborted) setSnapshots(points)
       })
@@ -66,7 +75,7 @@ export function useHistory(book: Book, retry: number) {
         // History is optional. Live pricing and local observations remain usable.
       })
     return () => controller.abort()
-  }, [key, retry])
+  }, [key, retry, visit])
 
   return useMemo(
     () => ({

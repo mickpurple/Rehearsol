@@ -7,27 +7,31 @@ export const lessons = {
     'How would you feel about the drops along the way to that result?',
   ],
   exposure: [
-    'A token’s weight tells you how strongly a price move would affect each portfolio. Today’s mix alone cannot explain earlier returns.',
-    'Which portfolio would you expect to change more if this token moved?',
+    'The same price change has a bigger percentage effect on the portfolio with the larger share of this token.',
+    'What mix were you trying to test in each portfolio?',
+  ],
+  wallet: [
+    'This compares how many tokens you have on each side. Wallet transfers can change the gap too.',
+    'What changed in your practice portfolio since you copied your wallet?',
   ],
   returns: [
     'Percentage returns compare portfolios of different sizes over the same period. Similar holdings today can hide differences in timing.',
     'What did you do differently during the time both portfolios were tracked?',
   ],
   concentration: [
-    'Larger positions have more influence on your practice balance. This share includes any tokens you already own.',
-    'Is that how much of your balance you meant to put in this token?',
+    'The larger the share, the more a price move affects your practice balance.',
+    'How much of your practice balance do you want tied to this token?',
   ],
   liquidity: [
     'Liquidity describes the funds available for swaps. A large order in a small pool can move the price.',
     'How might the size of your order affect the quote?',
   ],
   volume: [
-    'Volume measures recent trading activity. Low activity can make the last price less representative of a new trade.',
-    'What would you want to check about the available quote?',
+    'Volume is the value traded recently. When trading is quiet, the last price may differ from your quote.',
+    'How close is your quote to the price you saw?',
   ],
   movement: [
-    'The daily change describes a past move. It tells you little about the next move.',
+    'The daily change covers the past day. It can’t tell you which way the price goes next.',
     'What drew your attention to this token besides the price change?',
   ],
   missing: [
@@ -36,42 +40,46 @@ export const lessons = {
   ],
   mint: [
     'The mint address identifies a token on Solana. Different tokens can use the same logo, name or symbol.',
-    'Does the mint match the token you had in mind?',
+    'How can you check that this is the token you had in mind?',
   ],
   pool: [
     'A new pool can trade a token that has been around for much longer. The listing describes the pool’s history.',
     'How much do you know about trading activity in this pool?',
   ],
   quote: [
-    'This compares the quoted amounts at current market prices. Timing, the route and liquidity can all affect the gap.',
-    'How does the amount you would receive compare with your expectation?',
+    'We priced both sides of the quote at current market prices. The gap can reflect timing or the swap route.',
+    'How does what you’d receive compare with what you expected?',
   ],
   repeated: [
-    'Adding to a position changes its average cost and how strongly that token affects the portfolio.',
-    'Has your reason for adding to this position changed?',
+    'Another purchase increases this token’s share of your balance and can change your average cost.',
+    'What has changed since your earlier purchases?',
   ],
   impact: [
     'The comparison keeps your original quantities fixed and values them today. It includes the effect of sales and ignores later wallet transfers.',
     'Which decision explains the biggest change from your starting holdings?',
   ],
   profit: [
-    'Realized gains and losses come from sales. The rest depends on the current price of what you still own.',
-    'How much of your result is still tied to the market?',
+    'Sales lock in a result at the time you trade. The value of what you still own can keep changing.',
+    'Which part of the result surprised you most?',
   ],
   allocation: [
-    'This is the share of your current practice balance in a single token. A price move here has a larger effect than the same percentage move in a smaller position.',
-    'Is this the mix you had in mind?',
+    'A price move here affects your total more than the same percentage move in a smaller position.',
+    'How does this share compare with what you had in mind?',
   ],
   sale: [
-    'Realized profit uses your average cost at the sale. The holding comparison asks what the original tokens would be worth today. These results can point in different directions.',
+    'A sale measures gain or loss against your average cost. Holding compares the two sides at today’s prices.',
     'What did you want this sale to accomplish at the time?',
   ],
   purchase: [
-    'The comparison tracks the original tokens against the USDC you spent, even if you later sold some of them.',
+    'We compare what you bought with the USDC you spent. Later sales don’t change this comparison.',
     'What would help you decide whether your original idea held up?',
   ],
+  timing: [
+    'These checks revisit the same trade at different times. The prices change while the original amounts stay fixed.',
+    'Which point in time fits what you wanted to test?',
+  ],
   pattern: [
-    'Several practice trades can reflect the same market move. This pattern can’t tell you what will happen next.',
+    'Several trades can reflect the same market move. These results can’t tell you what happens next.',
     'How does the comparison fit what you wanted from those trades?',
   ],
 } as const
@@ -86,15 +94,66 @@ export type MentorContext = {
 export type Insight = { summary: string; context: MentorContext; details?: string[] }
 export type Reflection = { explanation: string; question: string }
 
-// Even offline, make the reflection relevant to the reason the user actually chose.
-export const intentQuestions: Record<Reason, string> = {
-  hold: 'What time frame did you have in mind when you opened this position?',
-  momentum: 'What would tell you whether the momentum you noticed lasted?',
-  dip: 'What made the lower price interesting to you?',
-  profit: 'How did this result compare with the gain you hoped to lock in?',
-  reduce: 'How much exposure did you want to keep after the sale?',
-  experiment: 'What outcome would help you judge the idea you were testing?',
-  explore: 'What surprised you about this trade?',
+export function mentorStage({ topic, side }: MentorContext) {
+  if (topic === 'pattern') return 'history'
+  if (topic === 'purchase' || topic === 'sale' || topic === 'timing') return 'completed'
+  return side ? 'pending' : 'portfolio'
+}
+
+// A single trade and a group of trades answer different questions.
+const questions: Record<Reason, { trade: string; pattern: string }> = {
+  hold: {
+    trade: 'How much of your planned holding time has passed?',
+    pattern: 'How does this check line up with how long you planned to keep these tokens?',
+  },
+  momentum: {
+    trade: 'How long did you expect the price move to last?',
+    pattern: 'How long did you expect each price move to last?',
+  },
+  dip: {
+    trade: 'What were you comparing the price with when you called it a dip?',
+    pattern: 'What did you count as a dip across these purchases?',
+  },
+  profit: {
+    trade: 'How did the result at the time of sale compare with your goal?',
+    pattern: 'How often did the result at the time of sale meet your goal?',
+  },
+  reduce: {
+    trade: 'How much of your balance did you want tied to this token after selling?',
+    pattern: 'How close did these sales bring you to the mix you wanted?',
+  },
+  experiment: {
+    trade: 'What result would change your mind about the idea you tested?',
+    pattern: 'What did you keep the same across these tests?',
+  },
+  explore: {
+    trade: 'What surprised you about this trade?',
+    pattern: 'What did these trades help you notice?',
+  },
+}
+
+// The model and the offline card start from the same question. A warning stays
+// about the pending decision, even when a trade intent is already selected.
+export function reflectionFor(context: MentorContext): Reflection {
+  const { topic, reason, outcome } = context
+  const [lesson, prompt] = lessons[topic]
+  const explanation =
+    topic === 'sale' && reason === 'reduce'
+      ? 'Selling leaves less of your balance exposed to changes in this token’s price.'
+      : lesson
+  const intent = reason && Object.hasOwn(questions, reason) ? questions[reason] : undefined
+  let question: string = prompt
+  if (topic === 'pattern' && intent) question = intent.pattern
+  if (mentorStage(context) === 'completed') {
+    if (intent) question = intent.trade
+    else if (topic === 'purchase' && outcome === 'even')
+      question = 'What time frame makes sense for judging this trade?'
+  }
+  if (topic === 'movement' && reason === 'momentum')
+    question = 'How long would you give this move before checking your idea?'
+  if (topic === 'concentration' && reason === 'experiment')
+    question = 'How much of your balance do you want to use for this experiment?'
+  return { explanation, question }
 }
 
 // The API accepts only categories. Amounts, names, mints and free-form notes stay out.

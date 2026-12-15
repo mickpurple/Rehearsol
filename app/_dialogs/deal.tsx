@@ -31,7 +31,10 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
   const quote =
     review?.id === current.id && review.since === current.since ? review.quote : undefined
   useEffect(() => {
-    if (review && !quote) setReview(undefined)
+    if (review && !quote) {
+      setReview(undefined)
+      setError('Portfolio changed. Review a new quote.')
+    }
   }, [review, quote])
   const [error, setError] = useState('')
   const confirming = useRef(false)
@@ -109,7 +112,7 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
 
   function actionLabel() {
     if (busy) return confirming.current ? 'Saving trade…' : 'Getting quote…'
-    if (!quote) return 'Review quote'
+    if (!quote) return error ? 'Retry quote' : 'Review quote'
     return fresh ? 'Confirm practice ' + kind : 'Refresh quote'
   }
 
@@ -152,6 +155,7 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
                 disabled={busy}
                 onChange={(event) => {
                   const value = event.target.value
+                  setError('')
                   if (/^\d{0,14}(\.\d{0,15})?$/.test(value)) setRawAmount(value)
                 }}
               />
@@ -163,7 +167,10 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
               <button
                 key={preset}
                 disabled={busy}
-                onClick={() => setRawAmount(String(selling ? (available * preset) / 100 : preset))}
+                onClick={() => {
+                  setError('')
+                  setRawAmount(String(selling ? (available * preset) / 100 : preset))
+                }}
               >
                 {selling ? preset + '%' : money(preset).split('.')[0]}
               </button>
@@ -180,8 +187,23 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
         intent={intent}
         onChange={setIntent}
       />
-      {amount > available && <p className="warn">Not enough {currency} in practice.</p>}
-      {!live && <p className="warn">Waiting for a current price.</p>}
+      {!session.pendingUSD && amount > available && (
+        <p className="warn">
+          {!selling && !available && session.mirror
+            ? 'No practice USDC. Sell part of a copied holding first to fund a practice buy.'
+            : 'Not enough ' + currency + ' in practice.'}
+        </p>
+      )}
+      {!live &&
+        (portfolio.refreshing ? (
+          <p role="status" className="note">
+            Checking prices…
+          </p>
+        ) : (
+          <button className="warn" onClick={nav.refresh}>
+            Current price unavailable. Retry prices
+          </button>
+        ))}
       <MentorCard insight={caution} warning />
       {error && (
         <p className="warn" role="alert">
@@ -191,7 +213,11 @@ export function Deal({ token, nav, portfolio, kind, onFill, close }: DealProps) 
       <p className="safety">
         <ShieldCheck size={17} /> Virtual funds only. Your wallet stays untouched.
       </p>
-      <button className="primary wide" disabled={!valid || busy || !live} onClick={submit}>
+      <button
+        className="primary wide"
+        disabled={!valid || busy || !live || !!session.pendingUSD}
+        onClick={submit}
+      >
         {actionLabel()}
         {fresh ? <Check /> : <ArrowRight />}
       </button>

@@ -59,9 +59,23 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
       <h1 className="unitPrice" data-precise={unitPrice.length > 12}>
         {unitPrice}
       </h1>
-      {price?.change != null && (
+      {price?.change != null ? (
         <div className="intro">
           <Change value={price.change} /> past 24 hours
+        </div>
+      ) : (
+        <div className="intro">
+          {price ? (
+            '24h change unavailable'
+          ) : portfolio.refreshing ? (
+            'Checking price…'
+          ) : portfolio.live ? (
+            <button className="link" onClick={nav.refresh}>
+              Price unavailable · Retry
+            </button>
+          ) : (
+            'Price unavailable'
+          )}
         </div>
       )}
       <TokenChart key={token.mint} mint={token.mint} symbol={token.symbol} retry={nav.retry} />

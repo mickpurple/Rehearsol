@@ -39,16 +39,37 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path === '/api/market') return route.fulfill({ json: marks(Date.now()) })
+    if (path === '/api/chart' && req.url().includes('range='))
+      return route.fulfill({
+        json: {
+          points: [
+            [now - 300000, 99],
+            [now, 100],
+          ],
+          step: 300000,
+        },
+      })
     if (path === '/api/history') {
       const query = req.postDataJSON()
       history.push(query)
       const rows = [1, 24, 168].map((h) => [
         start + h * hour + 10000,
-        query.mints.map((mint) => (mint === USD ? 1 : 90)),
+        query.mints.map((mint) => (mint === USD ? 1 : h === 1 ? 110 : 90)),
       ])
       return route.fulfill({ json: { rows } })
     }
-    if (path === '/api/mentor') mentor.push(req.postDataJSON())
+    if (path === '/api/mentor') {
+      mentor.push(req.postDataJSON())
+      if (req.postDataJSON().topic !== 'timing') return route.fulfill({ status: 503, json: {} })
+      return route.fulfill({
+        json: {
+          reflection: {
+            explanation: 'The same trade can look different at each check as prices change.',
+            question: 'What price did you have in mind when you saw a dip?',
+          },
+        },
+      })
+    }
     return route.fulfill({ json: [] })
   })
   const book = newBook(session)
@@ -132,8 +153,10 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
   await button('My wallet').click()
   await button('24H').click()
   await slider.press('Home')
+  assert.match(await slider.getAttribute('aria-valuetext'), /Practice \$990.*My wallet unavailable/)
+  await slider.press('ArrowRight')
   assert.match(await slider.getAttribute('aria-valuetext'), /My wallet \$1,020/)
-  assert.equal(await slider.getAttribute('aria-valuemax'), '1')
+  assert.equal(await slider.getAttribute('aria-valuemax'), '2')
   // The chart reading must not move this target between pointer down and up.
   await button('See all').click()
   await page.getByRole('heading', { name: 'Trades', exact: true }).waitFor()
@@ -142,6 +165,48 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
   assert.equal(mentor.length, 0)
   await Promise.all([page.waitForResponse('**/api/mentor'), pattern.click()])
   assert.deepEqual(mentor, [{ topic: 'pattern', side: 'buy', reason: 'dip', outcome: 'behind' }])
+  const lesson = page.locator('.mentor .lesson')
+  assert.match(await lesson.innerText(), /What did you count as a dip across these purchases/)
+  assert.equal((await lesson.innerText()).split('?').length, 2)
+  if (process.env.MENTOR_PREVIEW)
+    await page.screenshot({ path: process.env.MENTOR_PREVIEW + '/history.png' })
+  await pattern.click()
+  await page
+    .getByRole('button', { name: /Bought SOL/ })
+    .first()
+    .click()
+  const sheet = page.locator('dialog[open]')
+  const timing = sheet.locator('.mentor button')
+  assert.match(await timing.innerText(), /\$10.00 ahead after 1 hour.*\$10.00 behind after 7 days/)
+  assert.equal(mentor.length, 1)
+  await timing.click()
+  await sheet.getByText(/AI explanation/).waitFor()
+  assert.deepEqual(mentor[1], { topic: 'timing', side: 'buy', reason: 'dip' })
+  assert.equal(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth), true)
+  if (process.env.MENTOR_PREVIEW)
+    await page.screenshot({ path: process.env.MENTOR_PREVIEW + '/timing.png' })
+  await timing.click()
+  await timing.click()
+  await sheet.getByText(/AI explanation/).waitFor()
+  assert.equal(mentor.length, 2)
+
+  // A different intent on a new order starts with a fresh, local warning.
+  await button('View SOL').click()
+  await button('Practice buy').click()
+  await sheet.getByLabel('Amount', { exact: true }).fill('100')
+  await sheet.getByText('Add trade intent').click()
+  await button('Testing an idea').click()
+  await sheet.getByLabel('Private trade note').fill('private draft')
+  await sheet.locator('.intent summary').click()
+  const warning = sheet.locator('.mentor.caution button')
+  assert.match(await warning.innerText(), /from 50% to about 60%/)
+  assert.equal(mentor.length, 2)
+  await Promise.all([page.waitForResponse('**/api/mentor'), warning.click()])
+  assert.deepEqual(mentor[2], { topic: 'concentration', side: 'buy', reason: 'experiment' })
+  await sheet.getByText(/use for this experiment/).waitFor()
+  assert.equal(await sheet.getByText(/AI explanation/).count(), 0)
+  if (process.env.MENTOR_PREVIEW)
+    await page.screenshot({ path: process.env.MENTOR_PREVIEW + '/warning.png' })
 })
 
 test('a delayed history response cannot undo a reset in another tab', async (t) => {

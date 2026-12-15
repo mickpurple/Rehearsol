@@ -1,4 +1,4 @@
-import { error, read, valid } from '@/lib/providers'
+import { error, jsonBody, read, valid } from '@/lib/providers'
 import { tokenData } from '@/lib/market'
 import { EXTRA_MINT_LIMIT, selectWalletHoldings, walletBalances } from '@/lib/wallet'
 
@@ -7,17 +7,24 @@ const programs = [
   'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
 ]
 async function rpc(method: string, params: unknown[]) {
-  const response = await read(process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })
+  const response = await read(
+    'rpc',
+    process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    },
+    6000,
+  )
   if (response.error || !response.result) throw Error()
   return response.result.value
 }
 export async function POST(req: Request) {
+  const body = await jsonBody(req, 1024)
+  if (body instanceof Response) return body
   try {
-    const { address, priority = [] } = await req.json()
+    const { address, priority = [] } = body
     if (typeof address !== 'string' || !valid(address))
       return error('Enter a valid public Solana address.', 400)
     if (
@@ -44,7 +51,7 @@ export async function POST(req: Request) {
       { address, holdings, tokens: tokens ?? [], omitted, metadataFailed: tokens === null },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
-  } catch {
-    return error('Solana could not refresh this wallet. Check the address and retry.')
+  } catch (cause) {
+    return error('Solana could not refresh this wallet. Check the address and retry.', 503, cause)
   }
 }

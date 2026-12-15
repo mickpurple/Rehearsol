@@ -2,7 +2,7 @@
   "name": "rehearsol-prices",
   "main": "worker.ts",
   "compatibility_date": "2026-12-01",
-  "triggers": { "crons": ["*/4 * * * *"] },
+  "triggers": { "crons": ["*/4 * * * *", "17 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

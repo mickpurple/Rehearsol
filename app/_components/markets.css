@@ -27,7 +27,7 @@
 }
 .segmented button {
   flex: 1 1 auto;
-  min-height: 34px;
+  min-height: 44px;
   font-size: 15px;
   background: transparent;
   color: var(--muted);
@@ -45,7 +45,7 @@
   margin: 11px 3px 0;
 }
 .mode.sort {
-  min-height: 32px;
+  min-height: 44px;
   margin-block: -6px;
   font-size: 14px;
 }
@@ -292,7 +292,7 @@ figcaption {
 }
 .chartRanges button {
   flex: 1;
-  min-height: 36px;
+  min-height: 44px;
   font-size: 13px;
   color: var(--muted);
   border-radius: 18px;
@@ -321,4 +321,36 @@ figcaption {
 }
 .chartReading b {
   color: var(--ink);
+}
+
+.searchFailure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.searchFailure .link {
+  color: inherit;
+  text-decoration: underline;
+  min-height: 44px;
+}
+.searchSkeleton {
+  margin-top: 12px;
+}
+.searchSkeleton i {
+  display: block;
+  height: 68px;
+  background:
+    radial-gradient(circle 17px at 18px center, var(--line) 98%, transparent),
+    linear-gradient(var(--line), var(--line)) 48px 20px/36% 12px no-repeat,
+    linear-gradient(var(--line), var(--line)) 48px 40px/18% 8px no-repeat,
+    linear-gradient(var(--line), var(--line)) right center/22% 12px no-repeat;
+}
+.searchSkeleton i + i {
+  border-top: 1px solid var(--line);
+}
+figure .nochart {
+  height: 108px;
+  margin-top: 0;
 }

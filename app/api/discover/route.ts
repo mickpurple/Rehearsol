@@ -20,13 +20,13 @@ export async function GET(req: Request) {
     )
     const tokens = (response.included || []).map(metadata).filter(Boolean)
     return Response.json(tokens.slice(0, 10))
-  } catch {
+  } catch (cause) {
     // Trending tokens cannot stand in for newly created pools.
-    if (newest) return error('New pools are unavailable. Try again shortly.')
+    if (newest) return error('New pools are unavailable. Try again shortly.', 503, cause)
     try {
       return Response.json((await jupiterTokens(q)).slice(0, 10))
-    } catch {
-      return error('Market search is temporarily unavailable. Please retry shortly.')
+    } catch (cause) {
+      return error('Market search is temporarily unavailable. Please retry shortly.', 503, cause)
     }
   }
 }

@@ -161,9 +161,11 @@ header strong {
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 19.5px;
-  font-weight: 710;
+  gap: 9px;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  color: var(--ink);
 }
 .brandIcon,
 .round {
@@ -174,11 +176,15 @@ header strong {
   border-radius: 50%;
 }
 .brandIcon {
-  background: var(--accent);
+  background: #dfd1ff;
+  border-radius: 11px;
+}
+.real .brandIcon {
+  background: var(--mint);
 }
 .spark {
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
 }
 .rings {
   width: 28px;
@@ -378,12 +384,12 @@ footer {
 .toast:has(button) {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   padding: 2px 16px;
 }
 .toast button {
   color: var(--lilac);
-  min-height: 42px;
+  min-height: 44px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -490,5 +496,35 @@ nav [aria-current] .rings {
   }
   .brand {
     font-size: 18px;
+  }
+}
+
+/* Keep compact icons while providing space for touch and keyboard focus. */
+button.round {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+button.warn,
+.sync,
+.heading .link,
+button.mode,
+button.privacy,
+.reviewTitle button[aria-label='Back to Review'] {
+  min-height: 44px;
+}
+.reviewTitle button[aria-label='Back to Review'] {
+  min-width: 44px;
+  margin-left: -10px;
+}
+button.privacy {
+  min-width: 44px;
+}
+.toast button:focus-visible {
+  outline-color: var(--lilac);
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
   }
 }

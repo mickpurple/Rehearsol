@@ -9,8 +9,8 @@ import {
   patternInsight,
   walletInsight,
 } from '../lib/insights.ts'
-import { cleanIntent, horizons, markCheckpoints, grace } from '../lib/journal.ts'
-import { parseContext } from '../lib/mentor.ts'
+import { cleanIntent, horizons, markCheckpoints, grace, reasons } from '../lib/journal.ts'
+import { lessons, mentorStage, parseContext, reflectionFor } from '../lib/mentor.ts'
 import { explain, readReflection } from '../lib/mentor-service.ts'
 import { fresh, settle, restoreSession } from '../lib/session.ts'
 import { known, SOL, USD } from '../lib/tokens.ts'
@@ -64,11 +64,80 @@ test('a profitable partial sale can trail holding and keeps the original result'
   assert.equal(portfolioInsight(analyze(s, prices(130)), known, false).context.topic, 'profit')
 })
 
+test('a reduction focuses on the share sold, even when keeping the tokens ended up ahead', () => {
+  const sale = settle(
+    bought(),
+    token,
+    { input: SOL, output: USD, amount: 1, received: 100, time: now },
+    prices(),
+    now,
+    { reason: 'reduce' },
+  ).trades[0]
+  const insight = tradeInsight(sale, -10, 'SOL')
+  assert.match(insight.summary, /20% to 10%/)
+  assert.equal(insight.context.outcome, 'behind')
+  assert.match(reflectionFor(insight.context).question, /after selling/)
+  assert.doesNotMatch(insight.summary, /lost|mistake|profit/)
+  const profit = tradeInsight({ ...sale, intent: { reason: 'profit' } }, -10, 'SOL')
+  assert.match(profit.summary, /\$0.00.*\$10.00 more/)
+})
+
+test('observed reversals compare a single fill at real checkpoints without sending amounts or current outcome', () => {
+  const trade = bought().trades[0]
+  const insight = (checkpoints) => tradeInsight({ ...trade, checkpoints }, 53, 'SOL')
+  const early = { '1h': { difference: 3 } }
+  const late = { '7d': { difference: -7 } }
+  const result = insight({ ...early, ...late })
+  assert.match(result.summary, /\$3.00 ahead after 1 hour.*\$7.00 behind after 7 days/)
+  assert.deepEqual(result.context, { topic: 'timing', side: 'buy', reason: 'experiment' })
+  assert.doesNotMatch(JSON.stringify(result), /private|53|24 hours/)
+  for (const checkpoints of [
+    late,
+    { ...late, '1h': { difference: 0.004 } },
+    { ...late, '1h': { difference: -3 } },
+    { ...late, '1h': { difference: NaN } },
+  ])
+    assert.equal(insight(checkpoints).context.topic, 'purchase')
+  assert.match(
+    insight({ ...late, '1h': { difference: -1 }, '7d': { difference: 2 } }).summary,
+    /behind after 1 hour.*ahead after 7 days/,
+  )
+})
+
+test('a stated reason never substitutes for an observed price move', () => {
+  const trade = { ...bought().trades[0], intent: { reason: 'dip' } }
+  assert.match(tradeInsight(trade, -1, 'SOL').summary, /24h change was \+5%/)
+  const missing = tradeInsight({ ...trade, entry: undefined }, 0, 'SOL')
+  assert.doesNotMatch(missing.summary, /dip|24h|\?/)
+  assert.equal(mentorStage(missing.context), 'completed')
+  assert.equal(mentorStage(warning({ ...preview, amount: 400 }).context), 'pending')
+})
+
+test('each intent has distinct local questions for a fill and its history', () => {
+  for (const reason of Object.keys(reasons)) {
+    const topic = ['profit', 'reduce'].includes(reason) ? 'sale' : 'purchase'
+    const single = reflectionFor({ topic, reason })
+    const group = reflectionFor({ topic: 'pattern', reason })
+    assert.notEqual(single.question, group.question)
+    assert.notEqual(single.question, reflectionFor({ topic }).question)
+    assert.notEqual(group.question, reflectionFor({ topic: 'pattern' }).question)
+  }
+  for (const topic of Object.keys(lessons)) {
+    const { explanation, question } = reflectionFor({ topic })
+    assert.doesNotMatch(explanation, /\?/)
+    assert.match(question, /^(What|How|Which) [^?]+\?$/)
+  }
+  assert.match(
+    reflectionFor({ topic: 'concentration', side: 'buy', reason: 'experiment' }).question,
+    /balance.*experiment/,
+  )
+})
+
 test('warnings use existing holdings and the quoted quantities without counting a sale as another buy', () => {
   assert.equal(warning(preview), undefined)
   const session = bought()
   const order = { ...preview, session, amount: 100 }
-  assert.match(warning(order).summary, /30%/)
+  assert.match(warning(order).summary, /20% to about 30%/)
   assert.equal(warning({ ...order, side: 'sell', amount: 1 }), undefined)
   assert.equal(warning({ ...order, hidden: true }), undefined)
   assert.equal(
@@ -77,7 +146,14 @@ test('warnings use existing holdings and the quoted quantities without counting 
   )
   const result = warning({ ...order, quote: { ...buy, amount: 100, received: 0.9 } })
   assert.equal(result.context.topic, 'quote')
-  assert.match(result.summary, /10%/)
+  assert.match(result.summary, /\$10.00 \(10%\)/)
+  const privateQuote = warning({
+    ...order,
+    hidden: true,
+    quote: { ...buy, amount: 100, received: 0.9 },
+  })
+  assert.match(privateQuote.summary, /10%/)
+  assert.doesNotMatch(privateQuote.summary, /\$/)
   assert.equal(result.details.length, 0)
   assert.equal(warning({ ...order, prices: prices(100, now - grace) }), undefined)
   assert.throws(() => settle(budget(), token, buy, prices(100, now - grace), now), /Refresh/)
@@ -177,6 +253,10 @@ test('model output must reference the same topic, with no figures, links or trad
     'It will go up.',
     'Your balance is up 12%.',
     'Go to https://example.com.',
+    'Cut your position right now.',
+    'That was a reckless decision.',
+    'You made six dollars.',
+    'This explanation keeps adding far too many extra words to a simple idea until it becomes difficult to follow on mobile.',
   ]) {
     assert.equal(
       readReflection(
@@ -186,6 +266,18 @@ test('model output must reference the same topic, with no figures, links or trad
       null,
     )
   }
+})
+
+test('AI feedback stays open-ended and respects pending trades and repeated price checks', () => {
+  const read = (topic, question, stage) =>
+    readReflection(JSON.stringify({ ...reflection, topic, question }), topic, stage)
+  assert.equal(read('sale', 'Did this go well?'), null)
+  assert.equal(read('timing', 'What happened across these purchases?'), null)
+  assert.equal(
+    read('concentration', 'What did you learn when you made the purchase?', 'pending'),
+    null,
+  )
+  assert.ok(read('concentration', 'How much do you want to use for this experiment?', 'pending'))
 })
 
 test('server deduplicates requests and fails quietly on refusals, incomplete responses and outages', async (t) => {
@@ -259,6 +351,9 @@ test('each provider uses its own key, wire format, default model and cache names
   assert.equal(large.body.response_format.json_schema.strict, true)
   assert.deepEqual(large.body.response_format.json_schema.schema, luna.body.text.format.schema)
   assert.equal(large.body.messages[1].content, luna.body.input)
+  const sent = JSON.parse(luna.body.input)
+  assert.equal(sent.stage, 'pending')
+  assert.equal(sent.question, reflectionFor(input).question)
   assert.equal(small.body.model, 'openai/gpt-oss-20b')
   assert.equal(mini.url, 'https://api.openai.com/v1/responses')
   assert.equal(mini.auth, 'Bearer openai-fixture')
@@ -298,7 +393,8 @@ test('intent patterns use paired evidence locally, keeping notes and counts out 
   }
   const result = patternInsight([...Array(5).fill(entry), { ...entry, checkpoints: undefined }])
   assert.match(result.summary, /5 of 5 buys tagged “Buying a dip” trailed USDC after 24 hours/)
-  assert.match(result.details.join(' '), /5 of 6.*ahead after 1 hour but behind/)
+  assert.match(result.details.join(' '), /5 of 6.*All 5 were ahead after 1 hour/)
+  assert.doesNotMatch(result.details.join(' '), /\?/)
   assert.deepEqual(result.context, {
     topic: 'pattern',
     reason: 'dip',
@@ -307,6 +403,14 @@ test('intent patterns use paired evidence locally, keeping notes and counts out 
   })
   assert.deepEqual(parseContext(result.context), result.context)
   assert.doesNotMatch(JSON.stringify(result), /private/)
+})
+
+test('pattern details distinguish partial coverage from a full reversal', () => {
+  const early = { ...buy, checkpoints: { '1h': { difference: 1 }, '24h': { difference: -2 } } }
+  const late = { ...buy, checkpoints: { '24h': { difference: -3 } } }
+  const result = patternInsight([...Array(5).fill(early), late])
+  assert.match(result.details[0], /Of the 5 with both checks, 5 were ahead after 1 hour but behind/)
+  assert.doesNotMatch(result.details[0], /All 6|6 of 6/)
 })
 
 test('sales and buys, times and ties remain separate', () => {
@@ -332,7 +436,9 @@ test('sales and buys, times and ties remain separate', () => {
 test('wallet insights describe observed holdings without guessing why balances differ', () => {
   const more = walletInsight({ [SOL]: 2 }, { [SOL]: 1, [USD]: 900 }, prices(), known)
   assert.equal(more.summary, 'You hold more SOL in practice than in your wallet.')
-  assert.deepEqual(more.context, { topic: 'exposure' })
+  assert.deepEqual(more.context, { topic: 'wallet' })
+  assert.match(reflectionFor(more.context).explanation, /transfers/)
+  assert.doesNotMatch(reflectionFor(more.context).explanation, /weight|percentage/)
   assert.match(walletInsight({}, { [SOL]: 1 }, prices(), known).summary, /less SOL/)
   assert.equal(walletInsight({ [USD]: 50 }, {}, prices(), known), undefined)
   assert.equal(walletInsight({ [SOL]: 1 }, { [SOL]: 1 }, prices(), known), undefined)

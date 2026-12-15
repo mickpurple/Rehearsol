@@ -1,6 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <circle cx="20" cy="20" r="20" fill="#ebe5ff"/>
-  <path d="M20 7Q23 17 33 20Q23 23 20 33Q17 23 7 20Q17 17 20 7Z" fill="none" stroke="#17161b" stroke-width="1.5" stroke-linejoin="round"/>
-  <circle cx="18" cy="20" r="1.1" fill="#17161b"/>
-  <circle cx="22" cy="20" r="1.1" fill="#17161b"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+  <title>Rehearsol</title>
+  <rect width="300" height="300" rx="78" fill="#dfd1ff"/>
+  <g fill="#17161b" transform="translate(18 18) scale(0.88)"><path fill-rule="evenodd" d="
+    M142 5
+    C149 5 152 10 157 20
+    C182 74 217 99 279 110
+    C290 112 296 115 296 122
+    C296 128 291 132 283 137
+    C224 170 198 209 177 278
+    C174 289 171 294 164 294
+    C158 294 154 289 150 280
+    C123 222 87 199 21 190
+    C10 188 4 186 4 178
+    C4 172 9 168 18 163
+    C78 132 110 89 129 22
+    C132 11 135 5 142 5Z
+    M141 137a16 27 0 1 0 32 0a16 27 0 1 0 -32 0Z M193 128a16 27 0 1 0 32 0a16 27 0 1 0 -32 0Z"/></g>
 </svg>

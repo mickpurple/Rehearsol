@@ -8,6 +8,7 @@ import { useNavigation } from './_hooks/use-navigation'
 import { usePortfolio } from './_hooks/use-portfolio'
 import { Review } from './_screens/review'
 import { Explore } from './_screens/explore'
+import { Welcome } from './_screens/welcome'
 import { Home } from './_screens/home'
 import { TokenDetail } from './_screens/token-detail'
 import { Brand } from './_components/ui'
@@ -28,14 +29,21 @@ export default function Page() {
     return (
       <main className="loading">
         {portfolio.storageError ? (
-          <p role="alert" className="warn">
-            {portfolio.storageError}
-          </p>
+          <>
+            <p role="alert" className="warn">
+              {portfolio.storageError}
+            </p>
+            <button className="secondary" onClick={() => location.reload()}>
+              Retry
+            </button>
+          </>
         ) : (
           <Brand />
         )}
       </main>
     )
+
+  if (portfolio.firstVisit) return <Welcome nav={nav} portfolio={portfolio} />
 
   return (
     <main
@@ -52,7 +60,8 @@ export default function Page() {
             notice
           ) : (
             <>
-              Practice {notice.trade.input === USD ? 'buy' : 'sale'} complete
+              <span>Practice {notice.trade.input === USD ? 'buy' : 'sale'} complete</span>
+              <button onClick={() => nav.go('Review')}>Review</button>
               <button
                 onClick={() => {
                   nav.notify('')

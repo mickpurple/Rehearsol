@@ -1,12 +1,12 @@
-# RehearSOL
+# ![Rehearsol — What if you traded differently?](design/brand/banner.png)
 
 Practice Solana trades with live quotes, then compare each decision with holding. Start with a virtual budget or make a practice copy of a public wallet.
 
-<img src="docs/review-holding.png" width="30%" alt="Review compared with holding"> <img src="docs/review-wallet.png" width="30%" alt="Practice compared with a linked wallet"> <img src="docs/review-portfolios.png" width="30%" alt="Returns of two practice portfolios">
+<img src="docs/welcome.png" width="32%" alt="Start with a virtual balance or mirror a wallet"> <img src="docs/home.png" width="32%" alt="Practice balance and holdings"> <img src="docs/review-wallet.png" width="32%" alt="Practice compared with a linked wallet">
 
-These Review screenshots use simulated prices, holdings and trades.
+Screenshots use simulated prices, holdings and trades. Review also compares practice with [holding](docs/review-holding.png) or [another practice portfolio](docs/review-portfolios.png).
 
-See the [architecture guide](docs/architecture.md) for the module map, how a trade reaches the chart, and suggested improvements.
+See the [architecture guide](docs/architecture.md) for the module map and the [brand guide](design/brand/README.md) for logos and demo artwork.
 
 ## Run locally
 
@@ -17,11 +17,12 @@ npm ci
 npm run dev -- --port 3210
 ```
 
-Open [RehearSOL](http://127.0.0.1:3210). Internet access is required for live data. Public endpoints work without credentials and may throttle requests. For higher limits copy `.env.example` to `.env.local`, set any optional server variables and restart Next.js. Never paste credentials into the app. Never commit local secrets.
+Open [Rehearsol](http://127.0.0.1:3210). Internet access is required for live data. Public endpoints work without credentials and may throttle requests. For higher limits copy `.env.example` to `.env.local`, set any optional server variables and restart Next.js. Never paste credentials into the app. Never commit local secrets.
 
 | Variable          | Purpose                                                                                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | COINGECKO_API_KEY | Optional CoinGecko API access                                                                                                                                                                                 |
+| SITE_URL          | Public frontend origin for social previews. Set before building on a custom domain. Defaults to the Vercel production or deployment domain, then localhost. |
 | COINGECKO_PLAN    | Set to `pro` for Analyst or `demo` for a Demo key                                                                                                                                                             |
 | JUPITER_API_KEY   | Optional quote and token data access                                                                                                                                                                          |
 | SOLANA_RPC_URL    | Optional mainnet RPC endpoint                                                                                                                                                                                 |
@@ -36,10 +37,17 @@ To switch to Groq, set `AI_PROVIDER=groq`, clear `AI_MODEL`, add `GROQ_API_KEY` 
 
 Run `npm test` for portfolio and session checks, `npm run check` for types, and `npm run build` followed by `npm start` for a local production build.
 
+## Deploy the frontend
+
+1. Push the project to GitHub with the new source files, tests, lockfile and `.env.example`. Keep local environment files, credentials and build artifacts out of Git. [Import the repository in Vercel](https://vercel.com/docs/git/vercel-for-github) at the project root with the Next.js preset and Node 24. The app needs server routes.
+2. Set [server environment variables](https://vercel.com/docs/environment-variables) for Production before deploying. Use the table above for the providers you want. For existing history, set `TRACKER_URL` to `https://rehearsol-prices.themickpurple.workers.dev` and supply the matching `TRACKER_SECRET` securely. Leave both unset in previews to keep them separate from the live registry. No Worker deployment or D1 migration is needed.
+3. Before exposing paid credentials, configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for one shared [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) database and set `REQUIRE_SHARED_QUOTA=true`. Use an HTTPS Upstash endpoint and a token with write and script access. Without these settings limits apply only within each running instance. A required or partially configured quota store that cannot be reached blocks new provider calls. Review [the limits](lib/quota.ts) against provider plans and set provider spending caps separately.
+4. Deploy after configuring variables. Redeploy after changing them. Check the deployed app in a fresh browser profile and run `node --experimental-strip-types tests/history.live.mjs https://YOUR-APP.vercel.app` with your actual URL to verify recent SOL and USDC history. This check only reads history. Browser portfolios stay on their original origin.
+
 ## Try the flow
 
-1. The default $1,000 budget converts once to virtual USDC at the current rate. Use **Edit balance** on Home or open **Settings → Manage portfolios** to reset a specific portfolio.
-2. Choose **Practice trade** and select SOL. Optionally expand [Add trade intent](docs/intent.png) to pick a reason or add a private note before reviewing the quote. Confirm the virtual buy. Open the position to sell part of it. Tap **Profit & loss** on Home to see portfolio weights, realized gains from sales and unrealized changes on open positions. Tap a row for its average cost.
+1. On first launch, choose **Start with virtual money**. The default $1,000 or your chosen budget converts once to virtual USDC at the first live rate. Alternatively, choose **Mirror my wallet**, review the supported balances and tap **Copy to practice**. Either choice creates one practice portfolio. Returning users go straight to Home.
+2. Choose **Practice trade** and select SOL. Optionally expand [Add trade intent](docs/intent.png) to pick a reason or add a private note before reviewing the quote. Confirm the virtual buy and choose **Review** or **View trade** in the confirmation. Open the position to sell part of it. Tap **Profit & loss** on Home to see portfolio weights, realized gains from sales and unrealized changes on open positions. Tap a row for its average cost.
 3. In **Explore**, search by name, symbol or Solana mint. **New** shows tokens in recently created pools. A token can predate its pool. Sort by price change, volume or liquidity. Tap the star on a token page to save it to **Watchlist** for later trades.
 4. Open **Review**. Tap the **If held** row to inspect your starting quantities. Open a recent trade under **Your decisions** or tap **See all** for the full list. The history icon also opens Trades.
 5. Open **Practice balance → Watch a wallet**. Paste a public Solana address or use Phantom. **Copy to practice** creates a separate portfolio from supported balances. Open **Review** on the copy to see **My wallet** by default.
@@ -53,6 +61,8 @@ Amber warnings and lilac insights appear automatically. Tap to expand an explana
 Expanding a card can send the topic, trade side, selected reason category and relative outcome to the configured provider. The mentor request excludes notes, token details, balances and wallet addresses. AI explanations are labelled. Without a key or a usable response, the app shows a built-in explanation. Trading never waits for the model.
 
 New trades save entry conditions in this browser. The app compares both sides after 1 hour, 24 hours and 7 days. When you return, it can recover missing checks from shared observations, even after a sale. Both prices must be available in the same snapshot within five minutes starting at the target. Gaps in collection and reduced detail after seven days can leave checks missing. Each portfolio has its own journal. Resetting or deleting a portfolio clears its journal.
+
+Open a trade to see whether it went from ahead of holding to behind, or the reverse, between its first and latest recorded checks. For a sale tagged **Reducing exposure**, the mentor highlights the change in portfolio share when available.
 
 The trade history under **Review → See all** looks for repeated outcomes among at least five buys or five sales at the same checkpoint. It can group trades by your chosen reason and flag early leads that faded. Missing checks are excluded.
 
@@ -93,4 +103,4 @@ Existing saves migrate automatically to IndexedDB. Reload tabs running an older 
 
 ## Current boundaries
 
-Practice trades use a 20-second quote window and omit blockchain fees and post-quote execution changes. Token prices, routes and charts can be unavailable independently. The app cannot move real funds or schedule purchases. There is no account service. The [price Worker](tracker/README.md) is deployed separately from Next.js. D1 storage is limited to a shared mint registry and price history. Add request quotas before exposing paid API access publicly.
+Practice trades use a 20-second quote window and omit blockchain fees and post-quote execution changes. Token prices, routes and charts can be unavailable independently. The app cannot move real funds or schedule purchases. There is no account service. The [price Worker](tracker/README.md) is deployed separately from Next.js. D1 storage is limited to a shared mint registry and price history. See [deployment settings](#deploy-the-frontend) for shared request limits.
