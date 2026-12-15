@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import { curvePath } from '@/lib/timeline'
+import { ChartGradient } from '../_components/chart'
 import { money } from '@/lib/format'
 import { fresh, type Session } from '@/lib/session'
 import type { ScreenProps } from '../_components/screen'
@@ -15,7 +17,15 @@ const held = [
   -2, -3, -7, -6, -8, -7, -5, -7, -9, -10, -8, -9, -12, -14, -15, -13, -11, -12,
 ]
 
+const weekY = (value: number) => 78 - 1.62 * value
+function weekPath(values: number[]) {
+  return curvePath(values.map((value, i) => [6 + (324 * i) / (values.length - 1), weekY(value)]))
+}
+const practicePath = weekPath(practice)
+const heldPath = weekPath(held)
+
 function ExampleWeek() {
+  const gradient = useId()
   const [replay, setReplay] = useState(0)
   return (
     <figure className="exampleWeek">
@@ -35,30 +45,22 @@ function ExampleWeek() {
         role="img"
         aria-label="Both start at $1,000. Practice ends above holding after seven days."
       >
-        {[held, practice].map((values) => {
-          const solid = values === practice
-          const y = (value: number) => 78 - 1.62 * value
-          return (
-            <g key={solid ? 'practice' : 'held'} stroke={solid ? 'currentColor' : '#176650'}>
-              <polyline
-                points={values
-                  .map((v, i) => [6 + (324 * i) / (values.length - 1), y(v)].join(','))
-                  .join(' ')}
-                fill="none"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                strokeDasharray={solid ? undefined : '6 5'}
-              />
-              <circle
-                cx="330"
-                cy={y(values.at(-1)!)}
-                r="4.4"
-                fill={solid ? 'var(--marker)' : '#66cfb0'}
-                strokeWidth="1.5"
-              />
-            </g>
-          )
-        })}
+        <ChartGradient id={gradient} height={114} />
+        <g className="practiceLine">
+          <path className="chartArea" d={practicePath + ' V114 H6 Z'} fill={`url(#${gradient})`} />
+          <path className="trend" d={practicePath} />
+        </g>
+        <g className="watchLine">
+          <path className="trend" d={heldPath} />
+        </g>
+        <circle cx="330" cy={weekY(practice.at(-1)!)} r="3.5" fill="currentColor" />
+        <circle
+          className="watchLine"
+          cx="330"
+          cy={weekY(held.at(-1)!)}
+          r="3.5"
+          fill="currentColor"
+        />
       </svg>
       <div className="weekDays">
         Day 1<span>Day 7</span>

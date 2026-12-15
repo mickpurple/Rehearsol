@@ -34,8 +34,9 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
   const page = await browser.newPage({ viewport: { width: 320, height: 800 }, hasTouch: true })
   page.setDefaultTimeout(5000)
   const mentor = []
+  const pending = { pattern: Promise.withResolvers(), timing: Promise.withResolvers() }
   const history = []
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const req = route.request()
     const path = new URL(req.url()).pathname
     if (path === '/api/market') return route.fulfill({ json: marks(Date.now()) })
@@ -60,6 +61,7 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
     }
     if (path === '/api/mentor') {
       mentor.push(req.postDataJSON())
+      await pending[req.postDataJSON().topic]?.promise
       if (req.postDataJSON().topic !== 'timing') return route.fulfill({ status: 503, json: {} })
       return route.fulfill({
         json: {
@@ -167,9 +169,18 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
   const pattern = page.getByRole('button', { name: /5 of 5 buys tagged/ })
   await pattern.waitFor()
   assert.equal(mentor.length, 0)
-  await Promise.all([page.waitForResponse('**/api/mentor'), pattern.click()])
-  assert.deepEqual(mentor, [{ topic: 'pattern', side: 'buy', reason: 'dip', outcome: 'behind' }])
   const lesson = page.locator('.mentor .lesson')
+  async function expandPending(button, topic, card) {
+    await Promise.all([page.waitForRequest('**/api/mentor'), button.click()])
+    const status = card.getByRole('status')
+    await status.getByText('Preparing your insight…').waitFor()
+    assert.equal(await status.locator('p, strong').count(), 0)
+    pending[topic].resolve()
+    await status.locator('strong').waitFor()
+    assert.doesNotMatch(await status.innerText(), /Preparing your insight/)
+  }
+  await expandPending(pattern, 'pattern', lesson)
+  assert.deepEqual(mentor, [{ topic: 'pattern', side: 'buy', reason: 'dip', outcome: 'behind' }])
   assert.match(await lesson.innerText(), /What did you count as a dip across these purchases/)
   assert.equal((await lesson.innerText()).split('?').length, 2)
   if (process.env.MENTOR_PREVIEW)
@@ -183,7 +194,7 @@ test('missed checks persist, chart inspection respects gaps and privacy, and men
   const timing = sheet.locator('.mentor button')
   assert.match(await timing.innerText(), /\$10.00 ahead after 1 hour.*\$10.00 behind after 7 days/)
   assert.equal(mentor.length, 1)
-  await timing.click()
+  await expandPending(timing, 'timing', sheet.locator('.mentor .lesson'))
   await sheet.getByText(/AI explanation/).waitFor()
   assert.deepEqual(mentor[1], { topic: 'timing', side: 'buy', reason: 'dip' })
   assert.equal(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth), true)

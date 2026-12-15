@@ -194,6 +194,17 @@ export function TokenChart({
   )
 }
 
+export function ChartGradient({ id, height }: { id: string; height: number }) {
+  return (
+    <defs>
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={height}>
+        <stop stopColor="currentColor" stopOpacity="0.3" />
+        <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+  )
+}
+
 function Plot({
   values,
   other,
@@ -312,19 +323,7 @@ function Plot({
           role="img"
           preserveAspectRatio="none"
         >
-          <defs>
-            <linearGradient
-              id={gradient}
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              x2="0"
-              y1="0"
-              y2="84"
-            >
-              <stop stopColor="currentColor" stopOpacity="0.3" />
-              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-            </linearGradient>
-          </defs>
+          <ChartGradient id={gradient} height={84} />
           {mainLine.paths}
           {comparison?.paths}
           {mainLine.dots}

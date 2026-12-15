@@ -105,6 +105,20 @@ test('Welcome, virtual funding, first fill and Review', async (t) => {
     await shot(p, 'welcome-' + width)
   }
   await click(p, 'Replay example week')
+  const week = p.locator('.exampleWeek svg')
+  assert.equal(await week.locator('circle').count(), 2)
+  assert.equal(
+    await week.locator('.practiceLine .trend').evaluate((el) => getComputedStyle(el).strokeWidth),
+    '4px',
+  )
+  assert.notEqual(
+    await week.locator('.watchLine .trend').evaluate((el) => getComputedStyle(el).strokeDasharray),
+    'none',
+  )
+  assert.equal(
+    await week.locator('.chartArea').getAttribute('fill'),
+    'url(#' + (await week.locator('linearGradient').getAttribute('id')) + ')',
+  )
   await p.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await p.locator('.exampleWeek svg').evaluate((el) => el.getAnimations().length), 0)
   assert.deepEqual(calls, [])

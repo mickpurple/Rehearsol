@@ -40,7 +40,7 @@
 }
 .exampleWeek svg {
   width: 100%;
-  color: var(--ink);
+  color: var(--practice-line);
 }
 @media (prefers-reduced-motion: no-preference) {
   .exampleWeek svg {
@@ -76,14 +76,16 @@
 }
 .weekRow::before {
   content: '';
-  width: 22px;
-  border-top: 2px solid var(--ink);
+  width: 20px;
+  border-top: 4px solid var(--practice-line);
+  border-radius: 2px;
 }
 .weekRow + .weekRow {
   border-top: 1px solid var(--line);
 }
 .weekRow + .weekRow::before {
-  border-top: 2px dashed #176650;
+  border-top: 2px dashed var(--benchmark-line);
+  border-radius: 0;
 }
 .welcomeActions {
   display: grid;

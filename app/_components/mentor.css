@@ -42,9 +42,13 @@
 .intent[open] summary svg:last-child {
   transform: rotate(180deg);
 }
-.lesson {
+.lesson,
+.lessonAnswer,
+.lessonLoading {
   display: grid;
   gap: 9px;
+}
+.lesson {
   padding: 11px 1px 15px;
   border-top: 1px solid #18132612;
 }
@@ -54,4 +58,39 @@
 }
 .lesson strong {
   color: var(--tone);
+}
+.lessonLoading {
+  color: var(--tone);
+  padding-bottom: 5px;
+}
+.lessonLoading i {
+  height: 11px;
+  border-radius: 6px;
+  background: currentColor;
+  opacity: 0.12;
+}
+.lessonLoading i:nth-child(3) {
+  width: 86%;
+}
+.lessonLoading i:last-child {
+  width: 58%;
+  margin-top: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lessonLoading i {
+    animation: lessonPulse 1s ease-in-out infinite alternate;
+  }
+  .lessonAnswer {
+    animation: lessonReveal 240ms ease-out;
+  }
+}
+@keyframes lessonPulse {
+  to {
+    opacity: 0.22;
+  }
+}
+@keyframes lessonReveal {
+  from {
+    opacity: 0;
+  }
 }

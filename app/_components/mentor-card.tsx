@@ -24,7 +24,7 @@ function Disclosure({
   const element = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [reply, setReply] = useState<Reflection | null>()
-  const { explanation, question } = reply ?? reflectionFor(insight.context)
+  const reflection = reply === null ? reflectionFor(insight.context) : reply
 
   useEffect(() => {
     if (open) element.current?.scrollIntoView({ block: 'nearest' })
@@ -67,9 +67,22 @@ function Disclosure({
           {insight.details?.map((text) => (
             <p key={text}>{text}</p>
           ))}
-          <p>{explanation}</p>
-          <strong>{question}</strong>
-          {reply && <small>AI explanation · Check against your practice data</small>}
+          <div role="status">
+            {reflection ? (
+              <div className="lessonAnswer">
+                <p>{reflection.explanation}</p>
+                <strong>{reflection.question}</strong>
+                {reply && <small>AI explanation · Check against your practice data</small>}
+              </div>
+            ) : (
+              <div className="lessonLoading">
+                <small>Preparing your insight…</small>
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
