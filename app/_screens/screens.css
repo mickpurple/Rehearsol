@@ -200,9 +200,6 @@
 .dual .overview > .body:not(:empty) {
   margin-bottom: 10px;
 }
-.dual .chartRanges {
-  margin-top: 4px;
-}
 .chart circle {
   fill: currentColor;
 }
@@ -289,12 +286,6 @@ dialog .results .summary + .summary {
 .reviewTotals svg.lucide {
   width: 16px;
   height: 16px;
-}
-.dual .chartRanges button[aria-pressed='true'] {
-  color: var(--accent-ink);
-  font-weight: 600;
-  background: var(--lilac);
-  box-shadow: none;
 }
 .peerChart .intro {
   overflow-wrap: anywhere;

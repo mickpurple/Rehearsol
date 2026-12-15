@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   curvePath,
+  initialRange,
   rangeIndices,
   inspectPoint,
   timeline,
@@ -30,6 +31,15 @@ test('comparison curves pass through readings without overshooting steep or flat
     assert(prevX <= a && a <= c && c <= x)
     assert(prevY < y ? prevY <= b && b <= d && d <= y : prevY >= b && b >= d && d >= y)
   })
+})
+
+test('portfolio ranges start on All until readings span a full hour', () => {
+  const start = { time: day }
+  assert.equal(initialRange([]), 'All')
+  assert.equal(initialRange([start]), 'All')
+  assert.equal(initialRange([start, { time: day + ranges['1H'] - 1 }]), 'All')
+  assert.equal(initialRange([start, { time: day + ranges['1H'] }]), '1H')
+  assert.equal(initialRange([start, { time: day * 2 }]), '1H')
 })
 
 test('ranges include the boundary and preserve the same indices for both sides', () => {

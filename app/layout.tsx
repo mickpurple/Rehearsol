@@ -19,9 +19,16 @@ export const metadata: Metadata = {
     process.env.SITE_URL || (host ? 'https://' + host : 'http://localhost:3000'),
   ),
   applicationName: 'Rehearsol',
+  alternates: { canonical: '/' },
   title,
   description,
-  openGraph: { type: 'website', siteName: 'Rehearsol', title, description },
+  openGraph: {
+    type: 'website',
+    url: '/',
+    siteName: 'Rehearsol',
+    title,
+    description,
+  },
   twitter: { card: 'summary_large_image', title, description },
 }
 

@@ -275,7 +275,7 @@ figcaption {
 .chartRanges {
   display: flex;
   gap: 4px;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 .chartRanges button {
   flex: 1;
@@ -285,9 +285,9 @@ figcaption {
   border-radius: 18px;
 }
 .chartRanges button[aria-pressed='true'] {
-  background: var(--white);
-  color: var(--ink);
-  box-shadow: var(--shadow);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 .chartPlot {
   position: relative;

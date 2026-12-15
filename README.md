@@ -1,5 +1,7 @@
 # ![Rehearsol — What if you traded differently?](design/brand/banner.png)
 
+**[Try Rehearsol live at rehearsol.mick.cx](https://rehearsol.mick.cx)**
+
 Practice Solana trades with live quotes, then compare each decision with holding. Start with a virtual budget or make a practice copy of a public wallet.
 
 <img src="docs/welcome.png" width="32%" alt="Start with a virtual balance or mirror a wallet"> <img src="docs/home.png" width="32%" alt="Practice balance and holdings"> <img src="docs/review-wallet.png" width="32%" alt="Practice compared with a linked wallet">
@@ -22,7 +24,7 @@ Open [Rehearsol](http://127.0.0.1:3210). Internet access is required for live da
 | Variable          | Purpose                                                                                                                                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | COINGECKO_API_KEY | Optional CoinGecko API access                                                                                                                                                                                 |
-| SITE_URL          | Public frontend origin for social previews. Set before building on a custom domain. Defaults to the Vercel production or deployment domain, then localhost. |
+| SITE_URL          | Build-time origin for the canonical URL and social previews. Falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then `VERCEL_URL`, then `http://localhost:3000`. |
 | COINGECKO_PLAN    | Set to `pro` for Analyst or `demo` for a Demo key                                                                                                                                                             |
 | JUPITER_API_KEY   | Optional quote and token data access                                                                                                                                                                          |
 | SOLANA_RPC_URL    | Optional mainnet RPC endpoint                                                                                                                                                                                 |
@@ -43,7 +45,8 @@ Run `npm test` for portfolio and session checks, `npm run check` for types, and 
 1. Push the project to GitHub with the new source files, tests, lockfile and `.env.example`. Keep local environment files, credentials and build artifacts out of Git. [Import the repository in Vercel](https://vercel.com/docs/git/vercel-for-github) at the project root with the Next.js preset and Node 24. The app needs server routes.
 2. Set [server environment variables](https://vercel.com/docs/environment-variables) for Production before deploying. Use the table above for the providers you want. For existing history, set `TRACKER_URL` to `https://rehearsol-prices.themickpurple.workers.dev` and supply the matching `TRACKER_SECRET` securely. Leave both unset in previews to keep them separate from the live registry. No Worker deployment or D1 migration is needed.
 3. Before exposing paid credentials, configure `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for one shared [Upstash Redis REST](https://upstash.com/docs/redis/features/restapi) database and set `REQUIRE_SHARED_QUOTA=true`. Use an HTTPS Upstash endpoint and a token with write and script access. Without these settings limits apply only within each running instance. A required or partially configured quota store that cannot be reached blocks new provider calls. Review [the limits](lib/quota.ts) against provider plans and set provider spending caps separately.
-4. Deploy after configuring variables. Redeploy after changing them. Check the deployed app in a fresh browser profile and run `node --experimental-strip-types tests/history.live.mjs https://YOUR-APP.vercel.app` with your actual URL to verify recent SOL and USDC history. This check only reads history. Browser portfolios stay on their original origin.
+4. Connect `rehearsol.mick.cx` to the Vercel project and set `SITE_URL=https://rehearsol.mick.cx` in Production before building. For another deployment, use its public origin. Redeploy after changing environment variables.
+5. Open [Rehearsol](https://rehearsol.mick.cx) in a fresh browser profile. Check that the canonical link and `og:url` point to the homepage and that `og:image` and `twitter:image` load from the same domain. Run `node --experimental-strip-types tests/history.live.mjs https://rehearsol.mick.cx` to verify recent SOL and USDC history. This check only reads history. Browser portfolios stay on their original origin.
 
 ## Try the flow
 
@@ -84,7 +87,7 @@ Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000,
 
 Market prices refresh about every 65 seconds and wallet reads every two minutes. The small charts on Home and Explore show 24-hour trends. Token charts open on **1H**. Choose **1H**, **24H**, **7D**, **30D** or **90D** to see a fixed time window and the percentage change from its first available price to the current price. Short histories leave blank space before the first price. Only the selected range loads and refreshes, every 5, 5, 15, 30 or 60 minutes respectively. Pool charts show closing prices labelled by the start of each interval. New or thinly traded tokens can have shorter histories or gaps.
 
-Home and Review open on **1H**. The **1H**, **24H**, **7D** and **30D** tabs show the full time window, leaving space before the first reading. **All** fits the available history. Period changes start at the first recorded reading in the window. Review needs readings for both sides at the same time. Tap, drag or focus the chart and use arrow keys to inspect times and values.
+Home and Review open on **All** until recorded readings span at least an hour, then default to **1H**. Refreshes keep your selected range. The **1H**, **24H**, **7D** and **30D** tabs show the full time window, leaving space before the first reading. **All** fits the available history. Period changes start at the first recorded reading in the window. Review needs readings for both sides at the same time. Tap, drag or focus the chart and use arrow keys to inspect times and values.
 
 Home and Review charts start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Current wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
 

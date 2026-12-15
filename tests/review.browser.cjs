@@ -54,7 +54,7 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     early,
     start + 1,
   )
-  const size = 36
+  const size = 37
   const ticks = Array.from({ length: size }, (_, i) => ({
     time: start + i * 100000,
     practice: 1174 + i * 1.9 + Math.sin(i) * 6,
@@ -198,6 +198,7 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
       assert.equal(await dialog.locator('.practiceRows button').count(), 1)
       await dialog.getByText('Long-tail ideas').tap()
       await page.getByText('Ahead of Long-tail ideas').waitFor()
+      assert.equal(await button('All').getAttribute('aria-pressed'), 'true')
       assert.match(await page.locator('.balance').textContent(), /pts/)
       if (process.env.REVIEW_PREVIEW)
         await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/peer-' + width + '.png' })
@@ -207,6 +208,7 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
       await button('Main portfolio').tap()
       await dialog.getByText('Long-tail ideas').tap()
       await page.getByText('Behind Main portfolio').waitFor()
+      assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
       assert.equal(await button('My wallet').count(), 0)
     }
     if (linked && !multiple) {

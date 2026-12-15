@@ -82,6 +82,12 @@ const day = 86_400_000
 export const ranges = { '1H': day / 24, '24H': day, '7D': 7 * day, '30D': 30 * day, All: Infinity }
 export type Range = keyof typeof ranges
 
+export function initialRange(ticks: Tick[]): Range {
+  const first = ticks[0]
+  const last = ticks.at(-1)
+  return first && last && last.time - first.time >= ranges['1H'] ? '1H' : 'All'
+}
+
 // Align a fresh chart to its latest observation. Leave stale history in the past.
 export function rangeEnd(ticks: Tick[], now: number) {
   const latest = ticks.at(-1)?.time

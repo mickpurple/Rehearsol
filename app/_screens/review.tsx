@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { rangeEnd, type Range } from '@/lib/timeline'
+import { initialRange, rangeEnd } from '@/lib/timeline'
 import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { Privacy, Screen, WalletWarning, type ScreenProps } from '../_components/screen'
 import { useWalletHistory } from '../_hooks/use-history'
@@ -8,7 +8,7 @@ import { ReviewHeadline, ReviewSummary, reviewResult } from './review-result'
 
 export function Review({ nav, portfolio }: ScreenProps) {
   const { peers, current, linked, touched } = portfolio
-  const [range, setRange] = useState<Range>('1H')
+  const [range, setRange] = useState(() => initialRange(current.ticks))
   const end = rangeEnd(current.ticks, portfolio.now)
   const history = nav.tradePage !== undefined
   const benchmark = nav.benchmark

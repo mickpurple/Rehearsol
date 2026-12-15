@@ -82,5 +82,8 @@ function ActiveScreen({ nav, portfolio }: ScreenProps) {
   // A detail view keeps the current tab and search available for Back.
   if (nav.detail) return <TokenDetail token={nav.detail} nav={nav} portfolio={portfolio} />
   const CurrentTab = screens[nav.tab]
-  return <CurrentTab nav={nav} portfolio={portfolio} />
+  // Reset the chart range on portfolio changes, never on price updates.
+  const { id, since } = portfolio.current
+  const key = nav.tab === 'Explore' ? undefined : [id, since, nav.real].join(':')
+  return <CurrentTab key={key} nav={nav} portfolio={portfolio} />
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { periodStart, rangeEnd, type Range } from '@/lib/timeline'
+import { initialRange, periodStart, rangeEnd } from '@/lib/timeline'
 import { ArrowRight, ArrowRightLeft, ArrowUpRight, Copy, Pencil, X } from 'lucide-react'
 import { portfolioInsight } from '@/lib/insights'
 import { MentorCard } from '../_components/mentor-card'
@@ -203,9 +203,9 @@ function Overview({ nav, portfolio }: ScreenProps) {
   const { real, hidden } = nav
   const { session, actual, practice, wallet, linked, touched } = portfolio
   const valuation = real ? actual : practice
-  const [range, setRange] = useState<Range>('1H')
   // Until the portfolio has history, the market rows carry the price charts.
   const history = real ? session.ticks.filter((point) => point.wallet !== undefined) : session.ticks
+  const [range, setRange] = useState(() => initialRange(history))
   const showHistory = !hidden && history.length > 0 && (real ? linked : touched)
   const end = rangeEnd(history, portfolio.now)
   const first = periodStart(history, range, end, real ? 'wallet' : undefined)
