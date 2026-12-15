@@ -305,6 +305,18 @@ figcaption {
 .chartPlot {
   position: relative;
 }
+.chartStart {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 55%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .chartCursor {
   position: absolute;
   inset: 0;

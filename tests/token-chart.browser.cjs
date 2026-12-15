@@ -27,9 +27,9 @@ test('Explore requests ranges on demand and reuses them across gestures, races a
     }
     if (range === '90D' && requests.filter((r) => r === range).length === 1)
       return route.fulfill({ status: 503, json: { error: 'Unavailable' } })
-    const step = range === '24H' ? 300000 : range === '90D' ? 86400000 : 3600000
+    const step = range === '1H' || range === '24H' ? 300000 : range === '90D' ? 86400000 : 3600000
     const points = [
-      [time - 2 * step, 0.00000123],
+      [time - 2 * step, range === '1H' ? 80 : 0.00000123],
       [time - step, 2],
       [time, 3],
     ]
@@ -49,12 +49,23 @@ test('Explore requests ranges on demand and reuses them across gestures, races a
   assert.deepEqual(requests, [])
   await open()
   const slider = page.getByRole('slider')
+  await slider.waitFor()
+  assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
+  assert.match(await page.locator('.unitPrice + .intro').innerText(), /\+25\.00%\s*since/)
+  const start = () => page.locator('svg.chart rect').first().getAttribute('x').then(Number)
+  assert.ok((await start()) > 270)
   await slider.tap({ position: { x: 2, y: 20 } })
+  assert.equal(await slider.getAttribute('aria-valuetext'), 'No observation here')
+  await button('24H').click()
+  await slider.waitFor()
+  assert.ok((await start()) > 330)
+  assert.doesNotMatch(await page.locator('.unitPrice + .intro').innerText(), /\+25\.00%/)
+  await slider.press('Home')
   assert.match(await page.locator('figcaption').innerText(), /0\.00000123/)
   await slider.press('ArrowRight')
   assert.match(await slider.getAttribute('aria-valuetext'), /SOL \$2.00/)
   await slider.hover()
-  assert.deepEqual(requests, ['24H'])
+  assert.deepEqual(requests, ['1H', '24H'])
   await button('7D').click()
   await pending.promise
   await button('30D').click()
@@ -73,6 +84,6 @@ test('Explore requests ranges on demand and reuses them across gestures, races a
   await button('Back').click()
   await open()
   await slider.waitFor()
-  assert.equal(await button('24H').getAttribute('aria-pressed'), 'true')
-  assert.deepEqual(requests, ['24H', '7D', '30D', '90D', '90D'])
+  assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(requests, ['1H', '24H', '7D', '30D', '90D', '90D'])
 })

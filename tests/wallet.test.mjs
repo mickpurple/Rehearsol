@@ -96,3 +96,12 @@ test('stale or pending wallet reads block copies and paired history only', () =>
     assert.equal(observe(unlinked, prices, 100, status).ticks.length, 1)
   }
 })
+
+test('starting a refresh alone does not interrupt a paired wallet line', () => {
+  const first = observe(mirrored, prices, 100)
+  assert.equal(observe(first, prices, 120100, 'refreshing'), first)
+  assert.equal(observe(first, prices, 120100, 'failed').ticks.at(-1).wallet, undefined)
+  const changed = observe(first, { ...prices, [SOL]: { usd: 110 } }, 120100, 'refreshing')
+  assert.equal(changed.ticks.at(-1).practice, 120)
+  assert.equal(changed.ticks.at(-1).wallet, undefined)
+})

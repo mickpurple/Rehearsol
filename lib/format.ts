@@ -1,3 +1,5 @@
+import { gap, ranges, type Range } from './timeline.ts'
+
 export const short = (a: string) => a.slice(0, 5) + '…' + a.slice(-5)
 export const number = (n: number, digits = 6) =>
   n.toLocaleString('en-US', { maximumFractionDigits: digits })
@@ -17,6 +19,17 @@ export const date = (n: number) =>
 
 export const time = (timestamp: number) =>
   new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+// Name the actual starting mark when only part of a fixed window is available.
+export function periodLabel(range: Range, first: number, end: number) {
+  if (range === 'All') return 'since start'
+  if (first <= end - ranges[range] + gap) return range
+  return sinceLabel(first, end)
+}
+
+export function sinceLabel(first: number, end: number) {
+  return 'since ' + (date(first) === date(end) ? time(first) : date(first) + ' ' + time(first))
+}
 
 export const balance = (value: number, hidden: boolean) => (hidden ? '••••' : money(value))
 

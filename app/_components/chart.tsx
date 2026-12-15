@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { date, time, money, percent } from '@/lib/format'
+import { date, time, money, percent, sinceLabel } from '@/lib/format'
 import { chartSamples } from '@/lib/portfolio'
 import {
   timeline,
@@ -10,7 +10,8 @@ import {
   inspectPoint,
   type Range,
 } from '@/lib/timeline'
-import { tokenRanges, type TokenRange } from '@/lib/token-chart'
+import { tokenRanges, type TokenRange, type TokenSeries } from '@/lib/token-chart'
+import { Change } from './ui'
 import { useChart, useTokenChart } from '../_hooks/use-market'
 
 // Keep a flat price flat and avoid magnifying very small changes.
@@ -68,13 +69,16 @@ type ChartProps = {
   steps?: (number | undefined)[]
   names: string[]
   price?: boolean
-  candle?: 'hour' | 'day'
+  candle?: TokenSeries['candle']
   returns?: boolean
   now: number
 }
 
-export function Chart(props: ChartProps) {
-  const [range, setRange] = useState<Range>('All')
+export type RangeControls = { range: Range; setRange: (range: Range) => void }
+
+export function Chart(props: ChartProps & RangeControls) {
+  const { range, setRange } = props
+  const window = range === 'All' ? undefined : { start: props.now - ranges[range], end: props.now }
   const { times, values, other, steps, now } = props
   const indices = rangeIndices(times, range, now)
   return (
@@ -84,6 +88,7 @@ export function Chart(props: ChartProps) {
           <Plot
             key={range + props.label}
             {...props}
+            window={window}
             times={indices.map((i) => times[i])}
             values={indices.map((i) => values[i])}
             other={other && indices.map((i) => other[i])}
@@ -122,16 +127,39 @@ export function TokenChart({
   mint,
   symbol,
   retry,
+  usd,
+  now,
 }: {
   mint: string
   symbol: string
+  usd?: number
+  now: number
   retry: number
 }) {
-  const [range, setRange] = useState<TokenRange>('24H')
+  const [range, setRange] = useState<TokenRange>('1H')
   const [attempt, setAttempt] = useState(0)
   const series = useTokenChart(mint, range, retry + attempt)
+  // The latest response may arrive between market clock ticks.
+  const end = Math.max(now, series?.points.at(-1)?.[0] ?? now)
+  const start = end - tokenRanges[range].duration
+  const points = series?.points.filter(([time]) => time >= start) ?? []
+  const first = points[0]
   return (
     <>
+      {usd !== undefined && (
+        <div className="intro">
+          {series === undefined ? (
+            'Checking change…'
+          ) : series && points.length > 1 ? (
+            <>
+              <Change value={((usd - first[1]) / first[1]) * 100} />
+              {first[0] - start <= series.step ? range : sinceLabel(first[0], end)}
+            </>
+          ) : (
+            range + ' change unavailable'
+          )}
+        </div>
+      )}
       <figure>
         {series === undefined ? (
           <div className="nochart" role="status">
@@ -141,7 +169,7 @@ export function TokenChart({
           <button className="nochart" onClick={() => setAttempt((n) => n + 1)}>
             Chart unavailable · Retry
           </button>
-        ) : !series.points.length ? (
+        ) : !points.length ? (
           <p className="nochart">No prices in this range</p>
         ) : (
           <Plot
@@ -150,9 +178,10 @@ export function TokenChart({
             names={[symbol]}
             price
             candle={series.candle}
-            times={series.points.map(([time]) => time)}
-            values={series.points.map(([, usd]) => usd)}
-            steps={series.points.map(() => series.step)}
+            window={{ start, end }}
+            times={points.map(([time]) => time)}
+            values={points.map(([, usd]) => usd)}
+            steps={points.map(() => series.step)}
           />
         )}
       </figure>
@@ -175,11 +204,15 @@ function Plot({
   returns,
   price,
   candle,
-}: Omit<ChartProps, 'now'>) {
+  window,
+}: Omit<ChartProps, 'now'> & { window?: { start: number; end: number } }) {
   const [cursor, setCursor] = useState<number | null>()
-  const [start, end] = axisLabels(times)
+  const [start, end] =
+    window && window.end - window.start <= ranges['1H']
+      ? [time(window.start), time(window.end)]
+      : axisLabels(window ? [window.start, window.end] : times)
   // A missing five-minute price should leave a break even on the shortest range.
-  const segments = timeline(times, steps, price ? 90_000 : undefined)
+  const segments = timeline(times, steps, price ? 90_000 : undefined, window)
   const primary = values.filter((value) => value !== undefined)
   const bars = other ? [] : timelineBars(primary, segments, 34)
   // Both comparison lines share the same scale. Single series use rounded bars.
@@ -215,7 +248,14 @@ function Plot({
   const selected = cursor != null ? times.indexOf(cursor) : -1
   const index = selected < 0 ? last : selected
   const display = (value: number) => (returns ? percent(value - 1, 1) : money(value, price))
-  const period = candle === 'hour' ? 'Hour starting ' : candle === 'day' ? 'Day starting ' : ''
+  const period =
+    candle === '5min'
+      ? '5 min starting '
+      : candle === 'hour'
+        ? 'Hour starting '
+        : candle === 'day'
+          ? 'Day starting '
+          : ''
   const stamp =
     period +
     new Date(times[index]).toLocaleString([], {
@@ -240,6 +280,13 @@ function Plot({
   return (
     <>
       <div className="chartPlot">
+        {window && segments[0][0].x > 0.6 && (
+          <span className="chartStart">
+            First reading
+            <br />
+            {date(times[0])} · {time(times[0])}
+          </span>
+        )}
         <svg
           className="chart"
           viewBox="0 0 346 84"
@@ -328,9 +375,9 @@ function Plot({
       <figcaption>
         {cursor === null ? (
           <span>No observation here</span>
-        ) : other && !last && !point ? (
+        ) : other && !last && !point && !window ? (
           <span>{stamp}</span>
-        ) : point || !last ? (
+        ) : point || (!last && !window) ? (
           <span className="chartReading">
             <span>{stamp}</span>
             {reading.map((text, i) => (

@@ -111,12 +111,24 @@ export function observe(
     session = { ...session, ledger: openLedger(session.holdings, prices, now, 'snapshot') }
   // Record each benchmark only when it is complete. A wallet outage cannot block practice.
   if (practice.missing) return session
+  // Starting a wallet read is not a new price observation. Keep recording
+  // genuine practice changes and paired samples while the request is pending.
+  const last = session.ticks.at(-1)
+  const held = analyze(session, prices)?.held
+  if (
+    !paired &&
+    status === 'refreshing' &&
+    last?.wallet !== undefined &&
+    last.practice === practice.total &&
+    last.held === held
+  )
+    return session
   const ticks = sample(
     session.ticks,
     {
       time: now,
       practice: practice.total,
-      held: analyze(session, prices)?.held,
+      held,
       wallet: comparisonReady ? actual.total : undefined,
     },
     paired,

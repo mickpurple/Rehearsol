@@ -1,10 +1,17 @@
+import type { Tick } from './portfolio.ts'
+
 // Price updates normally arrive every 65 seconds. Leave a break after five minutes.
 export const gap = 5 * 60_000
 
 type Position = { index: number; x: number }
 
 // Both portfolios must use the same clock, even when updates arrive unevenly.
-export function timeline(times: number[], steps?: (number | undefined)[], tolerance = gap) {
+export function timeline(
+  times: number[],
+  steps?: (number | undefined)[],
+  tolerance = gap,
+  window?: { start: number; end: number },
+) {
   const segments: Position[][] = []
   // If the device clock moves backwards, keep observations in recording order.
   const elapsed = [0]
@@ -15,7 +22,11 @@ export function timeline(times: number[], steps?: (number | undefined)[], tolera
     // Allow for the expected interval of archived samples and token charts.
     const step = Math.max(steps?.[index] ?? 0, steps?.[index - 1] ?? 0)
     if (index === 0 || times[index] - times[index - 1] > step + tolerance) segments.push([])
-    const x = duration > 0 ? elapsed[index] / duration : index / Math.max(1, times.length - 1)
+    const x = window
+      ? Math.min(1, Math.max(0, (times[index] - window.start) / (window.end - window.start)))
+      : duration > 0
+        ? elapsed[index] / duration
+        : index / Math.max(1, times.length - 1)
     segments.at(-1)!.push({ index, x })
   }
   return segments
@@ -65,12 +76,38 @@ export function timelineBars(values: number[], segments: Position[][], count: nu
 }
 
 const day = 86_400_000
-export const ranges = { '24H': day, '7D': 7 * day, '30D': 30 * day, All: Infinity }
+export const ranges = { '1H': day / 24, '24H': day, '7D': 7 * day, '30D': 30 * day, All: Infinity }
 export type Range = keyof typeof ranges
+
+// Align a fresh chart to its latest observation. Leave stale history in the past.
+export function rangeEnd(ticks: Tick[], now: number) {
+  const latest = ticks.at(-1)?.time
+  return latest !== undefined && Math.abs(now - latest) < gap ? latest : now
+}
+
+// Reconstructed chart prices and wallet estimates never set a headline.
+// A single measured point has no period change yet.
+export function periodStart(
+  ticks: Tick[],
+  range: Range,
+  end: number,
+  benchmark?: 'wallet' | 'held',
+) {
+  const measured = (t: Tick) =>
+    t.estimatedXO === undefined &&
+    (!benchmark || t[benchmark] !== undefined) &&
+    t.time >= end - ranges[range] &&
+    t.time <= end
+  const first = ticks.find(measured)
+  const last = ticks.findLast(measured)
+  if (first && last && first.time < last.time) return first
+}
 
 // One index list keeps both sides and their archive intervals aligned.
 export function rangeIndices(times: number[], range: Range, now: number) {
-  return times.flatMap((time, i) => (time >= now - ranges[range] ? [i] : []))
+  return times.flatMap((time, i) =>
+    time >= now - ranges[range] && (range === 'All' || time <= now) ? [i] : [],
+  )
 }
 
 // Snap to an observation in the segment under the pointer. Leave the

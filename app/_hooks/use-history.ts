@@ -8,7 +8,7 @@ import {
   withHistory,
   type Snapshot,
 } from '@/lib/history'
-import { claimGaps, walletSlots, type WalletChange } from '@/lib/wallet-history'
+import { claimGaps, olderGap, walletSlots, type WalletChange } from '@/lib/wallet-history'
 import { selectedPractice, type Book } from '@/lib/portfolios'
 import { request } from '@/lib/request'
 
@@ -61,17 +61,25 @@ export function useWalletHistory(
   save: ReturnType<typeof useSession>['save'],
 ) {
   const address = enabled ? book.wallet?.address : undefined
+  const firstSlot = slots[0]?.time ?? 0
+  const older = address && olderGap(book, firstSlot, Date.now()) ? firstSlot : 0
   const ends = (book.walletGaps ?? [])
     .filter((pair) => !pair.changes && slots.some((s) => s.time > pair.from && s.time < pair.to))
     .map((pair) => pair.to)
     .join(',')
   const visit = useVisit()
   useEffect(() => {
-    if (!address || !ends) return
+    if (!address || (!ends && !older)) return
     async function recover(address: string) {
       let claim: ReturnType<typeof claimGaps>
       const result = await save((latest) => {
-        claim = claimGaps(latest, address, ends.split(',').map(Number), Date.now())
+        claim = claimGaps(
+          latest,
+          address,
+          ends ? ends.split(',').map(Number) : [],
+          Date.now(),
+          older,
+        )
         return claim?.book ?? latest
       }, 'background')
       if (!result || !claim) return
@@ -82,7 +90,7 @@ export function useWalletHistory(
     void recover(address).catch(() => {
       // Leave incomplete history blank. The claim also throttles later visits.
     })
-  }, [address, ends, save, visit])
+  }, [address, ends, older, save, visit])
 }
 
 // The saved book is always the source of truth. Only decorate the view used
@@ -113,7 +121,7 @@ export function useHistory(book: Book, retry: number) {
 
   return useMemo(
     () => ({
-      slots: book.walletGaps?.length ? walletSlots(selectedPractice(book), snapshots) : [],
+      slots: walletSlots(selectedPractice(book), snapshots),
       book: { ...book, portfolios: book.portfolios.map((p) => withHistory(p, snapshots)) },
     }),
     [book, snapshots],

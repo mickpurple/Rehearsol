@@ -13,7 +13,7 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
   t.after(() => browser.close())
   const jup = core[1].mint
   const now = Date.now()
-  const start = now - 3600000
+  const start = now - 3650000
   const marks = {
     [USD]: { usd: 1, time: now },
     [SOL]: { usd: 125, time: now },
@@ -101,6 +101,18 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/home.png' })
     }
+    await button('1H').waitFor()
+    assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
+    const bars = page.locator('svg.chart rect')
+    assert.ok((await bars.count()) >= 32)
+    const balance = await page.locator('.amount').innerText()
+    await page.getByText(/\+\$50\.15 1H/).waitFor()
+    await button('24H').tap()
+    assert.ok((await bars.count()) <= 3)
+    assert.equal(await page.locator('.amount').innerText(), balance)
+    await page.getByText(/\+\$57\.10 since/).waitFor()
+    await button('All').tap()
+    assert.equal(await bars.count(), 34)
     const go = () => page.getByRole('navigation').getByRole('button', { name: 'Review' }).tap()
     await go()
     await page.locator('.reviewTotals').waitFor()
@@ -108,7 +120,8 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     assert.equal(await button('Portfolio').count(), Number(multiple))
     assert.equal(await button('Main portfolio').count(), Number(multiple))
     assert.equal(await button('If held').count(), Number(linked || multiple))
-    assert.equal(await page.locator('.balance').textContent(), linked ? '+$107.10' : '+$36.10')
+    assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.balance').textContent(), linked ? '+$98.75' : '+$29.75')
     await page.evaluate(() => document.fonts.ready)
     // The same price history spans the entire chart, even across a benchmark gap.
     const chart = page.locator('svg.chart')
@@ -119,12 +132,24 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
       assert(plot.x + plot.width < decisions.x)
     }
     const comparison = linked ? 'My wallet' : 'If held'
-    for (const range of ['24H', '7D', '30D', 'All']) {
+    for (const range of ['1H', '24H', '7D', '30D', 'All']) {
       await button(range).tap()
       assert.equal(await chart.locator('.practiceLine polyline').count(), 1)
       assert.equal(await chart.locator('.watchLine polyline').count(), 2)
       assert.doesNotMatch(await chart.innerHTML(), /NaN|undefined/)
+      const x = parseFloat(await chart.locator('.practiceLine polyline').getAttribute('points'))
+      if (range === '1H' || range === 'All') assert(x < 12)
+      else {
+        const hours = { '24H': 24, '7D': 168, '30D': 720 }[range]
+        assert(Math.abs(x - (342 - (338 * 3650000) / (hours * 3600000))) < 0.25)
+        assert.equal(await page.locator('.balance').textContent(), linked ? '+$107.10' : '+$36.10')
+      }
       await slider.tap()
+      if (range !== '1H' && range !== 'All') {
+        assert.equal(await slider.getAttribute('aria-valuetext'), 'No observation here')
+        await slider.press('Home')
+        for (let i = 0; i < 10; i++) await slider.press('ArrowRight')
+      }
       assert.match(
         await slider.getAttribute('aria-valuetext'),
         new RegExp('Practice .*' + comparison + ' unavailable'),
@@ -134,7 +159,10 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
       if (process.env.REVIEW_PREVIEW && range === 'All')
         await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/gap-' + width + '.png' })
       await slider.press('Home')
-      assert.match(await slider.getAttribute('aria-valuetext'), /Practice .*\$1,174/)
+      assert.match(
+        await slider.getAttribute('aria-valuetext'),
+        range === '1H' ? /Practice .*\$1,180/ : /Practice .*\$1,174/,
+      )
       assert.equal(await chart.locator('g:has(> line) .watchLine circle').count(), 1)
       await slider.press('Escape')
     }

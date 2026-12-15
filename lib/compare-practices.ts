@@ -15,7 +15,13 @@ function largestDrop(returns: number[]) {
 }
 
 // An estimated chart point must never set the baseline for a return.
-export function comparePractices(a: Practice, b: Practice, prices: Prices, now: number) {
+export function comparePractices(
+  a: Practice,
+  b: Practice,
+  prices: Prices,
+  now: number,
+  from = -Infinity,
+) {
   if (a.id === b.id || a.pendingUSD || b.pendingUSD) return
   const marks = currentPrices(prices, now)
   const left = valueOf(a.holdings, marks)
@@ -27,11 +33,20 @@ export function comparePractices(a: Practice, b: Practice, prices: Prices, now: 
     const peer = other.get(time)
     if (!peer || !(peer.practice > 0) || !(practice > 0)) return []
     return [
-      { time, practice, peer: peer.practice, step, estimatedXO: estimatedXO || peer.estimatedXO },
+      {
+        time,
+        practice,
+        peer: peer.practice,
+        step,
+        estimatedXO: estimatedXO || peer.estimatedXO,
+        reconstructed: estimatedXO !== undefined || peer.estimatedXO !== undefined,
+      },
     ]
   })
-  const first = paired.find((p) => !p.estimatedXO)
-  const last = paired.findLast((p) => !p.estimatedXO)
+  const last = paired.findLast((p) => !p.reconstructed)
+  // Keep the range controls available when the last shared mark predates the window.
+  // The chart filters that single mark out and the headline waits for a pair.
+  const first = paired.find((p) => !p.reconstructed && p.time >= from) ?? last
   // Avoid mixing a post-trade balance with a pre-trade chart.
   if (!first || last?.practice !== left.total || last.peer !== right.total) return
   const points = paired

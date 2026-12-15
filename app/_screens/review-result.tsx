@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
-import { walletEstimates } from '@/lib/wallet-history'
+import { walletEstimates, walletReviewTicks } from '@/lib/wallet-history'
 import { comparePractices } from '@/lib/compare-practices'
-import { date, money, number, percent, time } from '@/lib/format'
+import { periodStart, ranges, type Range } from '@/lib/timeline'
+import { date, periodLabel, money, number, percent, time } from '@/lib/format'
 import { comparisonInsight, portfolioInsight, walletInsight } from '@/lib/insights'
 import type { Practice } from '@/lib/portfolios'
-import { Chart } from '../_components/chart'
+import { Chart, type RangeControls } from '../_components/chart'
 import { MentorCard } from '../_components/mentor-card'
 import type { ScreenProps } from '../_components/screen'
 import { Balance } from '../_components/ui'
@@ -16,6 +17,8 @@ type Side = { name: string; amount: string; modal: Modal }
 export function reviewResult(
   portfolio: ScreenProps['portfolio'],
   wallet: boolean,
+  range: Range,
+  end: number,
   peer?: Practice,
 ) {
   const { current, live, prices, now, tokens, analysis, practice, actual, session } = portfolio
@@ -27,7 +30,7 @@ export function reviewResult(
   }
   if (peer) {
     // Compare returns from the first shared observation, even for different budgets.
-    const report = comparePractices(current, peer, prices, now)
+    const report = comparePractices(current, peer, prices, now, end - ranges[range])
     if (!report) return
     const { points, result, first, delta } = report
     const waiting = points.length < 2
@@ -45,6 +48,7 @@ export function reviewResult(
       right,
       delta: waiting ? undefined : delta * 100,
       returns: true,
+      since: first.time,
       against: peer.name,
       points: points.map((p) => ({ ...p, left: 1 + p.left, right: 1 + p.right })),
       note: waiting
@@ -58,6 +62,7 @@ export function reviewResult(
     }
   }
   const key = wallet ? 'wallet' : 'held'
+  const first = periodStart(session.ticks, range, end, key)
   const other = wallet ? actual.total : analysis?.held
   if (other === undefined || (wallet && !portfolio.comparisonReady)) return
   const right: Side = {
@@ -65,20 +70,25 @@ export function reviewResult(
     amount: money(other),
     modal: wallet ? { kind: 'holdings' } : { kind: 'held' },
   }
-  const points: { time: number; step?: number; left?: number; right?: number }[] =
-    session.ticks.map((t) => ({ time: t.time, step: t.step, left: t.practice, right: t[key] }))
+  const points: { time: number; step?: number; left?: number; right?: number }[] = (
+    wallet ? walletReviewTicks(session.ticks) : session.ticks
+  ).map((t) => ({ time: t.time, step: t.step, left: t.practice, right: t[key] }))
   let recovered = false
   if (wallet && portfolio.book.walletGaps) {
     const slots = portfolio.walletSlots
     const totals = walletEstimates(current, portfolio.book.walletGaps, slots)
     const existing = new Map(points.map((point) => [point.time, point]))
+    for (const [time, value] of totals) {
+      const point = existing.get(time)
+      if (point && point.right === undefined) {
+        point.right = value
+        recovered = true
+      }
+    }
     for (const { time, step } of slots) {
       const value = totals.get(time)
-      if (value === undefined) continue
-      const point = existing.get(time)
-      if (point?.right !== undefined) continue
-      if (point) point.right = value
-      else points.push({ time, step, right: value })
+      if (value === undefined || existing.has(time)) continue
+      points.push({ time, step, right: value })
       recovered = true
     }
     if (recovered) points.sort((a, b) => a.time - b.time)
@@ -86,7 +96,14 @@ export function reviewResult(
   return {
     left,
     right,
-    delta: practice.total - other,
+    // Compare changes in dollar value, including transfers on the wallet side.
+    delta:
+      range === 'All'
+        ? practice.total - other
+        : first
+          ? practice.total - first.practice - (other - first[key]!)
+          : undefined,
+    since: first?.time,
     returns: false,
     against: wallet ? 'your wallet' : 'holding',
     points,
@@ -104,13 +121,19 @@ export function reviewResult(
 
 type Result = NonNullable<ReturnType<typeof reviewResult>>
 
-export function ReviewHeadline({ result, now }: { result: Result; now: number }) {
+export function ReviewHeadline({
+  result,
+  now,
+  range,
+  setRange,
+}: { result: Result; now: number } & RangeControls) {
   const { delta, against, returns, points, left, right } = result
-  if (delta === undefined) return null
-  const even = Math.abs(delta) < 0.005
+  const even = delta !== undefined && Math.abs(delta) < 0.005
   return (
     <div className={returns ? 'peerChart' : 'reviewChart'}>
-      {returns ? (
+      {delta === undefined ? (
+        <span className="balance">—</span>
+      ) : returns ? (
         <span className="balance" data-size={Math.abs(delta) >= 1000 ? 'small' : undefined}>
           {even ? '0' : (delta > 0 ? '+' : '−') + number(Math.abs(delta), 2)}{' '}
           <span className="points">pts</span>
@@ -119,12 +142,19 @@ export function ReviewHeadline({ result, now }: { result: Result; now: number })
         <Balance value={delta} signed />
       )}
       <div className="intro">
-        {even ? 'Even with ' : delta > 0 ? 'Ahead of ' : 'Behind '}
-        {against}
+        {delta === undefined
+          ? 'Waiting for paired readings'
+          : (even ? 'Even with ' : delta > 0 ? 'Ahead of ' : 'Behind ') +
+            against +
+            (range !== 'All' && result.since !== undefined
+              ? ' · ' + periodLabel(range, result.since, now)
+              : '')}
       </div>
-      {points.length >= 2 && (
+      {points.length > 0 && (
         <Chart
           now={now}
+          range={range}
+          setRange={setRange}
           label={left.name + ' and ' + right.name + (returns ? ' returns' : ' balances')}
           names={[left.name, right.name]}
           returns={returns}

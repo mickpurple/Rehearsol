@@ -7,7 +7,7 @@ import { tradeMint } from '@/lib/trades'
 import { TradeList } from '../_components/trade-list'
 import { PositionDetails } from '../_components/performance'
 import { TokenChart } from '../_components/chart'
-import { Change, TokenIcon } from '../_components/ui'
+import { TokenIcon } from '../_components/ui'
 import { Screen, type ScreenProps } from '../_components/screen'
 
 export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: Token }) {
@@ -59,15 +59,9 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
       <h1 className="unitPrice" data-precise={unitPrice.length > 12}>
         {unitPrice}
       </h1>
-      {price?.change != null ? (
+      {!price && (
         <div className="intro">
-          <Change value={price.change} /> past 24 hours
-        </div>
-      ) : (
-        <div className="intro">
-          {price ? (
-            '24h change unavailable'
-          ) : portfolio.refreshing ? (
+          {portfolio.refreshing ? (
             'Checking price…'
           ) : portfolio.live ? (
             <button className="link" onClick={nav.refresh}>
@@ -78,7 +72,14 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           )}
         </div>
       )}
-      <TokenChart key={token.mint} mint={token.mint} symbol={token.symbol} retry={nav.retry} />
+      <TokenChart
+        key={token.mint}
+        mint={token.mint}
+        symbol={token.symbol}
+        retry={nav.retry}
+        usd={price?.usd}
+        now={portfolio.now}
+      />
     </>
   )
 

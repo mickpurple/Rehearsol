@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { rangeEnd, type Range } from '@/lib/timeline'
 import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { Privacy, Screen, WalletWarning, type ScreenProps } from '../_components/screen'
 import { useWalletHistory } from '../_hooks/use-history'
@@ -6,6 +8,8 @@ import { ReviewHeadline, ReviewSummary, reviewResult } from './review-result'
 
 export function Review({ nav, portfolio }: ScreenProps) {
   const { peers, current, linked, touched } = portfolio
+  const [range, setRange] = useState<Range>('1H')
+  const end = rangeEnd(current.ticks, portfolio.now)
   const history = nav.tradePage !== undefined
   const benchmark = nav.benchmark
   // A missing/deleted peer falls back to the active portfolio's default.
@@ -20,7 +24,9 @@ export function Review({ nav, portfolio }: ScreenProps) {
   )
   const empty = !peer && !touched
   const result =
-    !history && !empty && !nav.hidden ? reviewResult(portfolio, wallet, peer) : undefined
+    !history && !empty && !nav.hidden
+      ? reviewResult(portfolio, wallet, range, end, peer)
+      : undefined
   const walletPaused = wallet && (portfolio.walletStatus !== 'ready' || portfolio.incomplete)
   const waiting = !empty && !result && !walletPaused && (nav.hidden || portfolio.live)
   const canRetry = !nav.hidden && !portfolio.refreshing && !current.pendingUSD
@@ -66,7 +72,7 @@ export function Review({ nav, portfolio }: ScreenProps) {
           )}
         </div>
       )}
-      {result && <ReviewHeadline result={result} now={portfolio.now} />}
+      {result && <ReviewHeadline result={result} now={end} range={range} setRange={setRange} />}
     </>
   )
   const layout = history ? 'list' : empty ? 'compact' : 'split'

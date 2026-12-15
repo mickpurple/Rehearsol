@@ -16,6 +16,22 @@ test('token chart requests stay bounded to one page for each range', () => {
   assert.equal(chartQuery('90D').coin, 'days=90&interval=daily')
 })
 
+test('1H reuses the coin feed and limits five-minute pool candles to the last hour', () => {
+  assert.equal(chartQuery('1H').coin, chartQuery('24H').coin)
+  assert.equal(chartQuery('1H').pool, 'minute?aggregate=5&limit=12')
+  const prices = [
+    [now - hour - 1000, 1],
+    [now - hour, 2],
+    [now, 3],
+  ]
+  const pool = prices.map(([time, usd]) => [time / 1000, 0, 0, 0, usd])
+  const series = tokenSeries(pool, '1H', true, now)
+  assert.equal(series.candle, '5min')
+  assert.equal(series.step, 300000)
+  assert.deepEqual(series.points, prices.slice(1))
+  assert.deepEqual(tokenSeries(prices, '1H', false, now).points, prices.slice(1))
+})
+
 test('pool closes keep original bucket times and exclude inactive history outside the requested window', () => {
   const row = (age, usd) => [(now - age * hour) / 1000, 2, 3, 1, usd, 99]
   const series = tokenSeries(
@@ -91,6 +107,7 @@ test('chart route shares 24H preview cache, rejects unsupported ranges and reuse
   assert.equal((await read(SOL, 'constructor')).status, 400)
   assert.deepEqual(await (await read(SOL)).json(), [10])
   assert.equal((await (await read(SOL, '24H')).json()).points[0][1], 10)
+  assert.equal((await (await read(SOL, '1H')).json()).points[0][1], 10)
   assert.equal(calls.length, 1)
   await Promise.all([read(SOL, '7D'), read(SOL, '7D')])
   assert.equal(calls.length, 2)

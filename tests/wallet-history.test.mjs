@@ -9,7 +9,13 @@ import { createQuota, RateLimit } from '../lib/quota.ts'
 import { watchWallet } from '../lib/session.ts'
 import { gap } from '../lib/timeline.ts'
 import { SOL, USD } from '../lib/tokens.ts'
-import { claimGaps, verifyChanges, walletEstimates, walletSlots } from '../lib/wallet-history.ts'
+import {
+  claimGaps,
+  walletReviewTicks,
+  verifyChanges,
+  walletEstimates,
+  walletSlots,
+} from '../lib/wallet-history.ts'
 
 const address = '11111111111111111111111111111111'
 const xo = 'xoUSDq85Rjsb6SbUwJyreFgeWQvxdkT7R3c3g7s6p5Y'
@@ -304,4 +310,57 @@ test('per-second, minute and day budgets count pages and can be shared across in
   assert.equal(command[2], 3)
   assert.match(command[5], /^rehearsol:\{helius\}:s\d+$/)
   assert.deepEqual(command.slice(6), [12, 250, 2, 120, 172800, 2])
+})
+
+test('legacy recovery reverses wallet activity and validates the original mirror, independent of practice fills', () => {
+  const ledger = {
+    origin: 'copy',
+    since: from,
+    positions: { [SOL]: { openingUnits: 1 }, [USD]: { openingUnits: 0 } },
+  }
+  const ticks = [
+    { time: at(2), held: 105, practice: 120 },
+    { time: at(5), held: 106, practice: 121, wallet: 111 },
+    { time: at(20), held: 120, practice: 140 },
+  ]
+  const legacy = newBook({
+    ...p,
+    ledger,
+    ticks,
+    holdings: { [SOL]: 0.1, [USD]: 90 },
+    wallet: { ...wallet, time: to, holdings: { [USD]: 125 } },
+  })
+  const claim = claimGaps(legacy, address, [], to, at(4))
+  assert.deepEqual(claim.query, { address, from, to })
+  assert.equal(claimGaps(claim.book, address, [], to, at(4)), undefined)
+  assert.equal(claim.finish(claim.book, []), claim.book)
+  const result = claim.finish(claim.book, [{ time: at(10), delta: { [SOL]: -1, [USD]: 125 } }])
+  const estimates = walletEstimates(result.portfolios[0], result.walletGaps, [mark(4), mark(15)])
+  assert.equal(estimates.get(at(2)), 105)
+  assert.equal(estimates.get(at(4)), 100)
+  assert.equal(estimates.get(at(15)), 125)
+  assert.ok(!estimates.has(at(5)) && !estimates.has(at(20)))
+  assert.equal(result.portfolios, legacy.portfolios)
+  assert.equal(claimGaps(result, address, [], to, at(4)), undefined)
+  assert.equal(claimGaps(legacy, address, [], to + 180000, at(4)), undefined)
+  assert.equal(
+    claimGaps({ ...legacy, wallet: { ...legacy.wallet, omitted: 1 } }, address, [], to, at(4)),
+    undefined,
+  )
+  assert.equal(claimGaps({ ...legacy, portfolios: [p] }, address, [], to, at(4)), undefined)
+})
+
+test('only redundant, near-simultaneous refresh ticks collapse in the wallet chart', () => {
+  const pending = { time: from, practice: 100, held: 90 }
+  const ready = { ...pending, time: from + 1000, wallet: 86 }
+  assert.deepEqual(walletReviewTicks([pending, ready]), [ready])
+  for (const tick of [
+    { ...pending, practice: 101 },
+    { ...pending, held: 91 },
+    { ...pending, wallet: 0 },
+    { ...pending, estimatedXO: false },
+    { ...pending, time: from - 20000 },
+  ]) {
+    assert.deepEqual(walletReviewTicks([tick, ready]), [tick, ready])
+  }
 })

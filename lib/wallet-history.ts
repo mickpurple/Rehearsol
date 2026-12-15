@@ -1,6 +1,7 @@
 import { chartTotal, type Snapshot } from './history.ts'
 import { day } from './history-api.ts'
 import type { Book, Practice } from './portfolios.ts'
+import type { Tick } from './portfolio.ts'
 import type { Wallet } from './session.ts'
 import { gap } from './timeline.ts'
 import { known, SOL, type Holdings } from './tokens.ts'
@@ -51,37 +52,89 @@ export function rememberGaps(book: Book, next?: Wallet) {
   return [...(saved ?? []), pair].filter((g) => g.from >= next.time - 30 * day).slice(-24)
 }
 
+// Older releases saved a practice-only tick just before every wallet refresh.
+// Collapse only redundant observations in Review, never stored samples or
+// tracker slots with genuinely missing prices.
+export function walletReviewTicks(ticks: Tick[]) {
+  return ticks.filter((tick, i) => {
+    const next = ticks[i + 1]
+    return (
+      tick.wallet !== undefined ||
+      tick.estimatedXO !== undefined ||
+      next?.wallet === undefined ||
+      next.time < tick.time ||
+      next.time - tick.time > 18_000 ||
+      tick.practice !== next.practice ||
+      tick.held !== next.held
+    )
+  })
+}
+
+// A mirrored ledger preserves the actual quantities copied before any practice
+// fills. Use the earliest linked copy and stop at the first retained RPC read.
+export function olderGap(book: Book, slot: number, now: number): WalletGap | undefined {
+  const wallet = book.wallet
+  const first = book.walletGaps?.[0]
+  if (!wallet || !slot || (first && slot >= first.from)) return
+  if (!first && (!complete(wallet) || now - wallet.time > 120_000)) return
+  const to = first?.from ?? wallet.time
+  if (slot >= to || to > now) return
+  const copy = book.portfolios
+    .filter(
+      (p) =>
+        p.mirror === wallet.address &&
+        p.ledger?.origin === 'copy' &&
+        p.ledger.since === p.since &&
+        p.since >= now - 30 * day &&
+        p.since < slot,
+    )
+    .sort((a, b) => a.since - b.since)[0]
+  if (!copy?.ledger || to - copy.since <= gap) return
+  const opening: Holdings = {}
+  for (const [mint, position] of Object.entries(copy.ledger.positions)) {
+    const units = position.openingUnits
+    if (!Number.isFinite(units) || units < 0) return
+    if (units) opening[mint] = units
+  }
+  if (!Object.keys(opening).length) return
+  return { from: copy.since, to, opening, closing: first?.opening ?? wallet.holdings }
+}
+
 // Decimal-adjusted provider amounts can accumulate floating point roundoff.
 // Scale tolerance per mint so even very small token quantities remain meaningful.
 function replay(pair: WalletGap, changes: WalletChange[]) {
-  const balances = { ...pair.opening }
+  // Undo the newest changes first. Each transaction timestamp labels the
+  // balance immediately after it. Verify the inferred opening before display.
+  const balances = { ...pair.closing }
   const scale = { ...balances }
-  const states = [{ time: pair.from, balances: { ...balances } }]
-  let previous = pair.from
-  for (const { time, delta } of changes) {
+  const states = []
+  let previous = pair.to
+  for (let i = changes.length - 1; i >= 0; i--) {
+    const { time, delta } = changes[i]
     if (
       !Number.isSafeInteger(time) ||
-      time < previous ||
+      time > previous ||
       time <= pair.from + boundary ||
       time >= pair.to - boundary
     )
       return
+    states.push({ time, balances: { ...balances } })
     previous = time
     for (const [mint, amount] of Object.entries(delta)) {
-      const value = (balances[mint] ?? 0) + amount
+      const value = (balances[mint] ?? 0) - amount
       if (!Number.isFinite(value)) return
       scale[mint] = Math.max(scale[mint] ?? 0, Math.abs(amount), Math.abs(value))
       if (Math.abs(value) <= Number.EPSILON * 64 * scale[mint]) delete balances[mint]
       else if (value < 0) return
       else balances[mint] = value
     }
-    states.push({ time, balances: { ...balances } })
   }
-  for (const mint of new Set([...Object.keys(balances), ...Object.keys(pair.closing)])) {
-    const diff = Math.abs((balances[mint] ?? 0) - (pair.closing[mint] ?? 0))
+  for (const mint of new Set([...Object.keys(balances), ...Object.keys(pair.opening)])) {
+    const diff = Math.abs((balances[mint] ?? 0) - (pair.opening[mint] ?? 0))
     if (diff > Number.EPSILON * 64 * (scale[mint] ?? 0)) return
   }
-  return states
+  states.push({ time: pair.from, balances: pair.opening })
+  return states.reverse()
 }
 
 export function verifyChanges(pair: WalletGap, history: WalletChange[]) {
@@ -112,13 +165,15 @@ export function verifyChanges(pair: WalletGap, history: WalletChange[]) {
 
 // Claim gaps inside the same serialized transaction used by every tab. A
 // failed request or closed tab can be retried on a later Review visit.
-export function claimGaps(book: Book, address: string, ends: number[], now: number) {
+export function claimGaps(book: Book, address: string, ends: number[], now: number, firstSlot = 0) {
   if (book.wallet?.address !== address || !book.portfolios.some((p) => p.mirror === address)) return
   const retryAt = now + gap
   const claimed: WalletGap[] = []
-  const walletGaps = book.walletGaps?.map((pair) => {
+  const older = olderGap(book, firstSlot, now)
+  const gaps = book.walletGaps ?? []
+  const walletGaps = (older && gaps.length < 24 ? [older, ...gaps] : gaps).map((pair) => {
     if (
-      !ends.includes(pair.to) ||
+      (pair !== older && !ends.includes(pair.to)) ||
       pair.changes ||
       (pair.retryAt ?? 0) > now ||
       pair.from < now - 30 * day ||
@@ -171,18 +226,39 @@ export function walletSlots(p: Practice, snapshots: Snapshot[]) {
 
 export function walletEstimates(p: Practice, gaps: WalletGap[], snapshots: Snapshot[]) {
   const totals = new Map<number, number>()
-  if (!p.mirror || !snapshots.length) return totals
+  if (!p.mirror) return totals
+  // Some older refreshes saved a full "If held" mark during a wallet read.
+  // It prices the wallet at that exact time only for an identical basket.
+  const missing =
+    p.ledger?.origin === 'copy'
+      ? p.ticks.filter(
+          (t) => t.wallet === undefined && t.estimatedXO === undefined && t.held !== undefined,
+        )
+      : []
+  const positions = Object.entries(p.ledger?.positions ?? {}).filter(([, pos]) => pos.openingUnits)
+  const matches = (balances: Holdings) =>
+    positions.length === Object.keys(balances).length &&
+    positions.every(([mint, pos]) => balances[mint] === pos.openingUnits)
   for (const pair of gaps) {
     if (!pair.changes || pair.to <= p.since) continue
     const states = replay(pair, pair.changes)
     if (!states) continue
     let i = 0
-    for (const { time, prices } of snapshots) {
-      if (time <= Math.max(p.since, pair.from) || time >= pair.to) continue
+    const at = (time: number) => {
+      if (time <= Math.max(p.since, pair.from) || time >= pair.to) return
       while (states[i + 1]?.time <= time) i++
       // Do not guess which side of a transaction a near-simultaneous mark saw.
-      if ((i && time - states[i].time < 5000) || states[i + 1]?.time - time < 5000) continue
-      const holdings = states[i].balances
+      if ((i && time - states[i].time < 5000) || states[i + 1]?.time - time < 5000) return
+      return states[i].balances
+    }
+    for (const tick of missing) {
+      const balances = at(tick.time)
+      if (balances && matches(balances)) totals.set(tick.time, tick.held!)
+    }
+    i = 0
+    for (const { time, prices } of snapshots) {
+      const holdings = at(time)
+      if (!holdings) continue
       const total = Object.keys(holdings).length ? chartTotal(holdings, prices)?.sum : 0
       if (total !== undefined) totals.set(time, total)
     }

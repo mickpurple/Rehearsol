@@ -1,8 +1,10 @@
+import { useState } from 'react'
+import { periodStart, rangeEnd, type Range } from '@/lib/timeline'
 import { ArrowRight, ArrowRightLeft, ArrowUpRight, Copy, Pencil, X } from 'lucide-react'
 import { portfolioInsight } from '@/lib/insights'
 import { MentorCard } from '../_components/mentor-card'
 import { holdingMints } from '@/lib/dashboard'
-import { money, short, time } from '@/lib/format'
+import { money, short, time, signedMoney, periodLabel } from '@/lib/format'
 import { core, USD } from '@/lib/tokens'
 import { Chart } from '../_components/chart'
 import { Balance, Change, Rings, Spark } from '../_components/ui'
@@ -201,10 +203,30 @@ function Overview({ nav, portfolio }: ScreenProps) {
   const { real, hidden } = nav
   const { session, actual, practice, wallet, linked, touched } = portfolio
   const valuation = real ? actual : practice
-  const delta = practice.total - session.start
+  const [range, setRange] = useState<Range>('1H')
   // Until the portfolio has history, the market rows carry the price charts.
   const history = real ? session.ticks.filter((point) => point.wallet !== undefined) : session.ticks
-  const showHistory = !hidden && history.length > 1 && (real ? linked : touched)
+  const showHistory = !hidden && history.length > 0 && (real ? linked : touched)
+  const end = rangeEnd(history, portfolio.now)
+  const first = periodStart(history, range, end, real ? 'wallet' : undefined)
+  const initial = real ? first?.wallet : range === 'All' ? session.start : first?.practice
+  const delta = initial === undefined ? undefined : valuation.total - initial
+  const change = !hidden &&
+    !valuation.missing &&
+    (real ? linked && portfolio.walletReady : touched) && (
+      <div className="intro">
+        {delta !== undefined && initial !== undefined ? (
+          <>
+            {initial > 0 && <Change value={(delta / initial) * 100} />}
+            <span>
+              {signedMoney(delta)} {periodLabel(range, first?.time ?? session.since, end)}
+            </span>
+          </>
+        ) : (
+          'Waiting for another reading'
+        )}
+      </div>
+    )
 
   return (
     <>
@@ -235,23 +257,17 @@ function Overview({ nav, portfolio }: ScreenProps) {
           </button>
         </div>
       ) : (
-        !practice.missing &&
-        !hidden && (
-          <div className="intro">
-            <Change value={(delta / session.start) * 100} />
-            <span>
-              {delta > 0 ? '+' : ''}
-              {money(delta)} since start
-            </span>
-          </div>
-        )
+        change
       )}
+      {real && showHistory && change}
       {showHistory && (
         <Chart
           values={history.map((point) => (real ? point.wallet! : point.practice))}
           label={real ? 'wallet observations' : 'practice observations'}
           names={[real ? 'Wallet' : 'Practice']}
-          now={portfolio.now}
+          range={range}
+          setRange={setRange}
+          now={end}
           times={history.map((point) => point.time)}
           steps={history.map((point) => point.step)}
         />

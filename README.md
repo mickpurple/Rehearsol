@@ -69,12 +69,12 @@ The trade history under **Review → See all** looks for repeated outcomes among
 
 ## Reading results
 
-Practice P&L uses weighted average cost in USD. Copied assets start at their value when copied. Older sessions without cost records start their breakdown at the first fully priced snapshot. The original balance change stays on Home.
+Practice P&L uses weighted average cost in USD. Copied assets start at their value when copied. Older sessions without cost records start their breakdown at the first fully priced snapshot. Home shows the current balance and its dollar and percentage change over the selected period.
 
-- **If held** shows the dollar difference between practice and keeping your starting quantities at today’s prices. Tap either balance to inspect holdings.
-- **Portfolio** compares two practice portfolios using percentage returns from their earliest shared observation. The gap is in percentage points. The mentor can highlight different token weights or the largest observed fall from a prior high over that period.
+- **If held** shows how much practice gained or lost over the selected period relative to keeping your starting quantities. Tap either balance to inspect holdings.
+- **Portfolio** compares two practice portfolios using percentage returns from their earliest shared observation in the selected period. The gap is in percentage points. The mentor can highlight different token weights or the largest observed fall from a prior high over that period.
 - **Trades** compares what you received with what you gave up. For example, if you sold 1 SOL for 120 USDC and those amounts are worth $130 and $120 today, the sale is $10 behind holding. Each comparison ignores later trades. Use **Profit & loss** for the combined result.
-- **My wallet** shows the dollar difference between practice and the current watched balance, including later deposits and withdrawals.
+- **My wallet** compares the dollar change in practice with the change in the watched wallet, including deposits and withdrawals. For both My wallet and If held, **All** shows the current dollar difference between balances.
 
 Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000, price moves of at least 20% in either direction and missing data. These are app thresholds. They cannot establish token legitimacy or guarantee a swap route. Check the mint before comparing tokens with similar names.
 
@@ -82,9 +82,9 @@ Risk notes flag reported liquidity below $100,000, 24-hour volume below $10,000,
 
 [Data by CoinGecko API](https://www.coingecko.com/en/api). The server uses simple prices for the starter markets and USDC conversion, plus market charts for token history. CoinGecko Onchain and public GeckoTerminal provide Solana pool discovery, mint search, token prices, pool reserves, trading volume and hourly or daily pool candles. Jupiter supplies additional price and search coverage if those public endpoints are unavailable. Quotes use Jupiter Swap with no taker specified. No transaction is constructed or submitted by the app.
 
-Market prices refresh about every 65 seconds and wallet reads every two minutes. The small charts on Home and Explore show 24-hour trends. Open a token to inspect **24H**, **7D**, **30D** or **90D** prices. Only the selected range loads and refreshes, every 5, 15, 30 or 60 minutes respectively. Pool charts show closing prices labelled by the start of each interval. New or thinly traded tokens can have shorter histories or gaps.
+Market prices refresh about every 65 seconds and wallet reads every two minutes. The small charts on Home and Explore show 24-hour trends. Token charts open on **1H**. Choose **1H**, **24H**, **7D**, **30D** or **90D** to see a fixed time window and the percentage change from its first available price to the current price. Short histories leave blank space before the first price. Only the selected range loads and refreshes, every 5, 5, 15, 30 or 60 minutes respectively. Pool charts show closing prices labelled by the start of each interval. New or thinly traded tokens can have shorter histories or gaps.
 
-Choose **24H**, **7D**, **30D** or **All** on Home and Review charts. Tap, drag or focus the chart and use arrow keys to inspect recorded times and values. Ranges zoom the available history. Totals and the starting point for returns stay the same.
+Home and Review open on **1H**. The **1H**, **24H**, **7D** and **30D** tabs show the full time window, leaving space before the first reading. **All** fits the available history. Period changes start at the first recorded reading in the window. Review needs readings for both sides at the same time. Tap, drag or focus the chart and use arrow keys to inspect times and values.
 
 Home bars and Review lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Current wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
 
@@ -100,7 +100,7 @@ The wallet address is sent to the app server and RPC for read-only balance reque
 
 With `HELIUS_API_KEY`, `TRACKER_URL` and `TRACKER_SECRET` configured on the Next.js server, open **Review → My wallet** after a break longer than five minutes. When the chart has historical price samples, the server can send the public address to Helius to read balance changes. There is no scheduled wallet history polling. The browser shares verified changes across tabs and portfolio copies. Switching or removing the watched address clears this cache. Cloudflare receives no wallet addresses, balances, transactions or wallet-specific mint lists.
 
-Estimates require complete wallet reads on both sides of the gap and matching balances after replay. Old dollar totals alone are insufficient. Missing prices, ambiguous times, omitted holdings, incomplete history and provider limits can leave gaps. Only the Review chart uses these estimates. Live totals, trades, P&L and journal checks stay unchanged.
+For older gaps the browser works backwards from a complete wallet read and checks the result against the token quantities originally copied. It can also use a saved wallet snapshot as the opening balance. Dollar totals alone are insufficient. Missing prices, ambiguous times, omitted holdings, incomplete history and provider limits can leave gaps. Only the Review chart uses these estimates. Live totals, trades, P&L and journal checks stay unchanged.
 
 [Helius history](https://www.helius.dev/docs/wallet-api/history) costs 100 credits per page of up to 100 transactions, even for an unchanged wallet. The app requests up to three pages per batch within a 30-day lookback. It caps attempts at [two per second](https://www.helius.dev/docs/billing/rate-limits), 12 per minute and 250 per UTC day. Configure [shared quotas](#deploy-the-frontend) to enforce these limits across instances. Other uses of the key draw from the same plan.
 

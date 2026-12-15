@@ -22,7 +22,7 @@ async function readBook(waitForWallet = false) {
   return book
 }
 
-async function fixture(t) {
+async function fixture(t, legacy = false) {
   const { SOL, USD } = await import('../lib/tokens.ts')
   const { fresh, mirrorWallet } = await import('../lib/session.ts')
   const { newBook } = await import('../lib/portfolios.ts')
@@ -43,6 +43,15 @@ async function fixture(t) {
   copy.ticks = [{ time: start, practice: 100, held: 100, wallet: 100 }]
   const book = newBook(copy)
   book.portfolios.push({ ...book.portfolios[0], id: 'peer', name: 'Second copy' })
+  if (legacy) {
+    // The old format retained a recent wallet and the original copy ledger, but no gap pairs.
+    book.wallet = { ...wallet, time: Date.now(), holdings: { [USD]: 125 } }
+    copy.ticks.push(
+      { time: start + 500, practice: 100, held: 100 },
+      { time: start + 1500, practice: 100, held: 100, wallet: 100 },
+      { time: book.wallet.time, practice: 110, held: 110, wallet: 125 },
+    )
+  }
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
   const context = await browser.newContext({ viewport: { width: 390, height: 840 } })
@@ -86,7 +95,7 @@ async function fixture(t) {
   )
   await first.goto(url)
   await button(first, 'Practice trade').waitFor()
-  await first.waitForFunction(readBook, true)
+  if (!legacy) await first.waitForFunction(readBook, true)
   assert.equal(requests.length, 0)
   return { context, first, requests, pending, errors, start, address }
 }
@@ -178,6 +187,28 @@ test('rate limits leave practice visible, preserve real balances and suppress du
   await first.locator('.reviewTotals').waitFor()
   assert.equal(await first.locator('.balance').innerText(), '−$15.00')
   assert.equal((await first.evaluate(readBook)).walletGaps[0].changes, undefined)
+  assert.equal(requests.length, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a pre-upgrade mirror recovers older price slots and drops transient refresh breaks only in Review', async (t) => {
+  const { first, pending, requests, errors, start } = await fixture(t, true)
+  pending.resolve()
+  await review(first)
+  await first.getByText(/estimated from Helius/).waitFor()
+  const slider = first.getByRole('slider')
+  await slider.press('Home')
+  await slider.press('ArrowRight')
+  assert.match(await slider.getAttribute('aria-valuetext'), /My wallet .*100/)
+  await slider.press('ArrowRight')
+  assert.match(await slider.getAttribute('aria-valuetext'), /Practice .*105.*My wallet .*105/)
+  const saved = await first.evaluate(readBook)
+  assert.equal(saved.portfolios[0].ticks[1].wallet, undefined)
+  assert.equal(saved.walletGaps[0].changes.length, 1)
+  assert.equal(requests[0].from, start)
+  await first.reload()
+  await review(first)
+  await first.getByText(/estimated from Helius/).waitFor()
   assert.equal(requests.length, 1)
   assert.deepEqual(errors, [])
 })
