@@ -3,7 +3,7 @@ import { horizons, grace } from './journal.ts'
 import { compareTrade } from './trades.ts'
 import type { Book, Practice } from './portfolios.ts'
 import type { Tick } from './portfolio.ts'
-import { USD, type Holdings } from './tokens.ts'
+import { core, USD, type Holdings } from './tokens.ts'
 import { gap } from './timeline.ts'
 
 export type Snapshot = { time: number; prices: Holdings; step?: number }
@@ -116,6 +116,9 @@ export function historyWindow(book: Book) {
       before = Math.max(before, right)
     }
     if (!Number.isFinite(firstGap)) continue
+    // Always include the same public core set for linked charts. Never query
+    // a mint based on a wallet balance or a Helius response.
+    if (p.mirror) for (const token of core) mints.add(token.mint)
     for (const mint of [...Object.keys(p.holdings), ...Object.keys(opening(p))]) mints.add(mint)
     for (const trade of p.trades) {
       if (trade.filledAt && trade.filledAt <= firstGap) continue
@@ -172,7 +175,7 @@ export async function loadHistory(
 // Only the chart can assume $1 for missing XO Cash. Never add it to shared prices.
 const xoCash = 'xoUSDq85Rjsb6SbUwJyreFgeWQvxdkT7R3c3g7s6p5Y'
 
-function chartTotal(holdings: Holdings, prices: Holdings) {
+export function chartTotal(holdings: Holdings, prices: Holdings) {
   let sum = 0
   let estimatedXO = false
   for (const [mint, units] of Object.entries(holdings)) {

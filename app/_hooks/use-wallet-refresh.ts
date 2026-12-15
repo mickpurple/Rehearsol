@@ -11,6 +11,7 @@ export async function readWallet(address: string, book: Book): Promise<Wallet> {
   const copies = copiedMints(book, address)
   const priority = copies.slice(0, EXTRA_MINT_LIMIT)
   const snapshot = await request<Omit<Wallet, 'time'>>('/api/wallet', { address, priority })
+  if (snapshot.address !== address) throw Error('Unexpected wallet response.')
   // Several mirrors may exceed the RPC selection limit. Don't interpret an omission as a sale.
   const unverified = snapshot.omitted
     ? copies.slice(EXTRA_MINT_LIMIT).filter((mint) => !snapshot.holdings[mint])

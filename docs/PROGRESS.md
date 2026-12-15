@@ -1,6 +1,6 @@
 # Project progress
 
-Updated 2026-12-15 · `main` · UI baseline `634530b`
+Updated 2026-12-15 · `main` · UI baseline `9fbeb33`
 
 ## Implemented
 
@@ -16,12 +16,13 @@ Updated 2026-12-15 · `main` · UI baseline `634530b`
 - Explore includes new pools, sorting, recent tokens and a persistent watchlist shared with the picker. Token details and trade review flag market risks. [Token charts](../lib/token-chart.ts) support interactive 24H, 7D, 30D and 90D ranges loaded on demand.
 - [Portfolio charts](../lib/timeline.ts) support 24H, 7D, 30D and All, touch and keyboard inspection, and practice gap filling with [Cloudflare price history](../tracker/README.md). [Phone and desktop Review tests](../tests/review.browser.cjs) verify independent practice and benchmark lines across all four ranges. The in-app Back button restores the previous list position after viewing a token.
 - [Wallet checks](../tests/wallet.test.mjs) cover copied mint priority, incomplete data, recovery and confirmed removals. Failed refreshes block copying stale balances.
+- [My wallet recovery](../lib/wallet-history.ts) uses optional Helius history and existing tracker prices. [Chrome fixtures](../tests/wallet-history.browser.cjs) cover independent lines, shared claims, cache reuse, throttling and disconnects. Live Helius remains unverified.
 - The frontend split is in the foundation commit. [app/page.tsx](../app/page.tsx) coordinates the extracted screens, dialogs, components and hooks. The [architecture guide](architecture.md) maps them.
 - [README](../README.md) includes local setup, a demo walkthrough, provider attribution and screenshots. The Cloudflare Worker and D1 are live. Local Next.js is connected. The frontend was not deployed as part of this work.
 
 ## In progress
 
-No active implementation owner is recorded. Add the task, owner, branch or worktree, and next action here when working in parallel.
+No active implementation owner is recorded.
 
 ## Suggested next steps
 

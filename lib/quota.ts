@@ -1,10 +1,11 @@
 // Server-only budgets count outbound attempts, including fallbacks. Never key by
-// address, search, IP, or other user data. Windows align to UTC minutes and days.
+// address, search, IP, or other user data. Windows align to UTC seconds, minutes and days.
 const limits = {
   coingecko: [60, 3000],
   geckoTerminal: [25, 3000],
   jupiter: [60, 5000],
   rpc: [90, 5000],
+  helius: [12, 250, 2],
   mentor: [20, 200],
   tracker: [120, 10000],
 } as const
@@ -21,18 +22,19 @@ export class RateLimit extends Error {
   }
 }
 
-// Check both caps before incrementing either. The hash tag keeps both keys together.
+// Check all caps before incrementing any. The hash tag keeps the keys together.
 export const reserveScript = `
-for i=1,2 do
+for i=1,#KEYS do
   if tonumber(redis.call('GET',KEYS[i]) or '0') >= tonumber(ARGV[i]) then return i end
 end
-for i=1,2 do
-  if redis.call('INCR',KEYS[i]) == 1 then redis.call('EXPIRE',KEYS[i],ARGV[i+2]) end
+for i=1,#KEYS do
+  if redis.call('INCR',KEYS[i]) == 1 then redis.call('EXPIRE',KEYS[i],ARGV[i+#KEYS]) end
 end
 return 0`
 
 export function createQuota() {
   const counts = new Map<Provider, { minute: number; day: number; burst: number; total: number }>()
+  const seconds = new Map<Provider, { window: number; count: number }>()
   const paused = new Map<Provider, number>()
 
   function pause(service: Provider, seconds: number) {
@@ -45,7 +47,7 @@ export function createQuota() {
     if (wait > 0) throw new RateLimit(Math.ceil(wait / 1000))
     const m = Math.floor(now / minute),
       d = Math.floor(now / day)
-    const [burst, total] = limits[service]
+    const [burst, total, perSecond] = limits[service]
     const current = counts.get(service) ?? { minute: m, day: d, burst: 0, total: 0 }
     if (current.minute !== m) {
       current.minute = m
@@ -58,6 +60,13 @@ export function createQuota() {
     const retry = (period: number) => Math.ceil((period - (now % period)) / 1000)
     if (current.total >= total) throw new RateLimit(retry(day))
     if (current.burst >= burst) throw new RateLimit(retry(minute))
+    const second = Math.floor(now / 1000)
+    if (perSecond) {
+      const recent = seconds.get(service)
+      const count = recent?.window === second ? recent.count : 0
+      if (count >= perSecond) throw new RateLimit(1)
+      seconds.set(service, { window: second, count: count + 1 })
+    }
     current.burst++
     current.total++
     counts.set(service, current)
@@ -85,18 +94,22 @@ export function createQuota() {
         body: JSON.stringify([
           'EVAL',
           reserveScript,
-          2,
+          perSecond ? 3 : 2,
           key + 'm' + m,
           key + 'd' + d,
+          ...(perSecond ? [key + 's' + second] : []),
           burst,
           total,
+          ...(perSecond ? [perSecond] : []),
           120,
           172800,
+          ...(perSecond ? [2] : []),
         ]),
       })
       if (!response.ok) throw Error()
       const { result } = await response.json()
       if (result === 0) return
+      if (perSecond && result === 3) throw new RateLimit(1)
       if (result === 1 || result === 2) throw new RateLimit(retry(result === 1 ? minute : day))
       throw Error()
     } catch (error) {

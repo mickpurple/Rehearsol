@@ -1,3 +1,4 @@
+import { rememberGaps, type WalletGap } from './wallet-history.ts'
 import { observe, type WalletStatus } from './dashboard.ts'
 import { fresh, restoreSession, settle, type Session } from './session.ts'
 import type { Intent } from './journal.ts'
@@ -8,6 +9,7 @@ type Shared = Pick<Session, 'wallet' | 'watchlist' | 'recent'>
 export type Practice = Omit<Session, keyof Shared> & { id: string; name: string }
 export type Book = Shared & {
   version: 2
+  walletGaps?: WalletGap[]
   firstTradePrompt?: boolean
   activeId: string
   portfolios: Practice[]
@@ -84,7 +86,7 @@ export function changeSession(book: Book, change: (session: Session) => Session)
       return { ...item, mirror: undefined, copied: undefined }
     return item
   })
-  return { ...book, wallet, watchlist, recent, portfolios }
+  return { ...book, wallet, walletGaps: rememberGaps(book, wallet), watchlist, recent, portfolios }
 }
 
 export function activate(book: Book, id: string): Book {

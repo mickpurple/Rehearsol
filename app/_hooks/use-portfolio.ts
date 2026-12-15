@@ -31,7 +31,7 @@ export function usePortfolio(
     update,
     save,
   } = useSession()
-  const book = useHistory(saved, retry)
+  const { book, slots } = useHistory(saved, retry)
   const current = selectedPractice(book)
   const session = sessionFor(book, current)
   const peers = book.portfolios.filter((p) => p !== current)
@@ -79,6 +79,7 @@ export function usePortfolio(
     ...market,
     ...values,
     book,
+    walletSlots: slots,
     save,
     current,
     peers,

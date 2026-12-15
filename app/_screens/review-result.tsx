@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { walletEstimates } from '@/lib/wallet-history'
 import { comparePractices } from '@/lib/compare-practices'
 import { date, money, number, percent, time } from '@/lib/format'
 import { comparisonInsight, portfolioInsight, walletInsight } from '@/lib/insights'
@@ -64,21 +65,34 @@ export function reviewResult(
     amount: money(other),
     modal: wallet ? { kind: 'holdings' } : { kind: 'held' },
   }
+  const points: { time: number; step?: number; left?: number; right?: number }[] =
+    session.ticks.map((t) => ({ time: t.time, step: t.step, left: t.practice, right: t[key] }))
+  let recovered = false
+  if (wallet && portfolio.book.walletGaps) {
+    const slots = portfolio.walletSlots
+    const totals = walletEstimates(current, portfolio.book.walletGaps, slots)
+    const existing = new Map(points.map((point) => [point.time, point]))
+    for (const { time, step } of slots) {
+      const value = totals.get(time)
+      if (value === undefined) continue
+      const point = existing.get(time)
+      if (point?.right !== undefined) continue
+      if (point) point.right = value
+      else points.push({ time, step, right: value })
+      recovered = true
+    }
+    if (recovered) points.sort((a, b) => a.time - b.time)
+  }
   return {
     left,
     right,
     delta: practice.total - other,
     returns: false,
     against: wallet ? 'your wallet' : 'holding',
-    // A missing benchmark should leave only that line blank.
-    points: session.ticks.map((t) => ({
-      time: t.time,
-      step: t.step,
-      left: t.practice,
-      right: t[key],
-    })),
+    points,
     note: wallet
       ? 'Wallet totals include transfers.' +
+        (recovered ? ' Some wallet values are estimated from Helius history.' : '') +
         (portfolio.wallet?.omitted ? ' ' + portfolio.wallet.omitted + ' assets omitted.' : '')
       : undefined,
     insight:

@@ -8,7 +8,8 @@ import {
   withHistory,
   type Snapshot,
 } from '@/lib/history'
-import type { Book } from '@/lib/portfolios'
+import { claimGaps, walletSlots, type WalletChange } from '@/lib/wallet-history'
+import { selectedPractice, type Book } from '@/lib/portfolios'
 import { request } from '@/lib/request'
 
 function useVisit() {
@@ -51,6 +52,39 @@ export function useCheckpointRecovery(
   }, [key, retry, save, visit])
 }
 
+// A Review visit or a newly closed gap can trigger one batch. The claim and
+// final write both use the committed book, even if Review has since unmounted.
+export function useWalletHistory(
+  book: Book,
+  slots: Snapshot[],
+  enabled: boolean,
+  save: ReturnType<typeof useSession>['save'],
+) {
+  const address = enabled ? book.wallet?.address : undefined
+  const ends = (book.walletGaps ?? [])
+    .filter((pair) => !pair.changes && slots.some((s) => s.time > pair.from && s.time < pair.to))
+    .map((pair) => pair.to)
+    .join(',')
+  const visit = useVisit()
+  useEffect(() => {
+    if (!address || !ends) return
+    async function recover(address: string) {
+      let claim: ReturnType<typeof claimGaps>
+      const result = await save((latest) => {
+        claim = claimGaps(latest, address, ends.split(',').map(Number), Date.now())
+        return claim?.book ?? latest
+      }, 'background')
+      if (!result || !claim) return
+      const { query, finish } = claim
+      const { changes } = await request<{ changes: WalletChange[] }>('/api/wallet/history', query)
+      if (Array.isArray(changes)) await save((latest) => finish(latest, changes), 'background')
+    }
+    void recover(address).catch(() => {
+      // Leave incomplete history blank. The claim also throttles later visits.
+    })
+  }, [address, ends, save, visit])
+}
+
 // The saved book is always the source of truth. Only decorate the view used
 // for charts, so a delayed response cannot write into a reset or deleted book.
 export function useHistory(book: Book, retry: number) {
@@ -79,8 +113,8 @@ export function useHistory(book: Book, retry: number) {
 
   return useMemo(
     () => ({
-      ...book,
-      portfolios: book.portfolios.map((p) => withHistory(p, snapshots)),
+      slots: book.walletGaps?.length ? walletSlots(selectedPractice(book), snapshots) : [],
+      book: { ...book, portfolios: book.portfolios.map((p) => withHistory(p, snapshots)) },
     }),
     [book, snapshots],
   )

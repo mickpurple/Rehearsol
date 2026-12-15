@@ -26,6 +26,7 @@ Open [Rehearsol](http://127.0.0.1:3210). Internet access is required for live da
 | COINGECKO_PLAN    | Set to `pro` for Analyst or `demo` for a Demo key                                                                                                                                                             |
 | JUPITER_API_KEY   | Optional quote and token data access                                                                                                                                                                          |
 | SOLANA_RPC_URL    | Optional mainnet RPC endpoint                                                                                                                                                                                 |
+| HELIUS_API_KEY    | Optional server-only [Helius Wallet API](https://www.helius.dev/docs/wallet-api/history) key for My wallet chart recovery. Requires tracker history. |
 | AI_PROVIDER       | Mentor provider, either `openai` (default) or `groq`                                                                                                                                                          |
 | AI_MODEL          | Leave blank for the provider default, [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) on OpenAI or [`openai/gpt-oss-120b`](https://console.groq.com/docs/structured-outputs) on Groq |
 | OPENAI_API_KEY    | Server key for OpenAI explanations                                                                                                                                                                            |
@@ -85,7 +86,7 @@ Market prices refresh about every 65 seconds and wallet reads every two minutes.
 
 Choose **24H**, **7D**, **30D** or **All** on Home and Review charts. Tap, drag or focus the chart and use arrow keys to inspect recorded times and values. Ranges zoom the available history. Totals and the starting point for returns stay the same.
 
-Home bars and Review lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
+Home bars and Review lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Current wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
 
 ## How Solana is used
 
@@ -94,6 +95,14 @@ Next.js routes read native SOL and SPL and Token-2022 accounts from Solana mainn
 If a wallet refresh fails or a copied holding loses its price or token details, the Wallet comparison and mirroring pause. Retry the refresh to resume. The independent practice portfolio stays available.
 
 The wallet address is sent to the app server and RPC for read-only balance requests. Token mints and searches go to market providers. Supported token images may load directly from provider CDNs. No private key, recovery phrase or signature is required.
+
+### Recovering My wallet history
+
+With `HELIUS_API_KEY`, `TRACKER_URL` and `TRACKER_SECRET` configured on the Next.js server, open **Review → My wallet** after a break longer than five minutes. When the chart has historical price samples, the server can send the public address to Helius to read balance changes. There is no scheduled wallet history polling. The browser shares verified changes across tabs and portfolio copies. Switching or removing the watched address clears this cache. Cloudflare receives no wallet addresses, balances, transactions or wallet-specific mint lists.
+
+Estimates require complete wallet reads on both sides of the gap and matching balances after replay. Old dollar totals alone are insufficient. Missing prices, ambiguous times, omitted holdings, incomplete history and provider limits can leave gaps. Only the Review chart uses these estimates. Live totals, trades, P&L and journal checks stay unchanged.
+
+[Helius history](https://www.helius.dev/docs/wallet-api/history) costs 100 credits per page of up to 100 transactions, even for an unchanged wallet. The app requests up to three pages per batch within a 30-day lookback. It caps attempts at [two per second](https://www.helius.dev/docs/billing/rate-limits), 12 per minute and 250 per UTC day. Configure [shared quotas](#deploy-the-frontend) to enforce these limits across instances. Other uses of the key draw from the same plan.
 
 ## Using multiple tabs
 

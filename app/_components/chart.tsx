@@ -61,7 +61,7 @@ function axisLabels(times: number[]) {
 }
 
 type ChartProps = {
-  values: number[]
+  values: (number | undefined)[]
   other?: (number | undefined)[]
   label: string
   times: number[]
@@ -180,11 +180,13 @@ function Plot({
   const [start, end] = axisLabels(times)
   // A missing five-minute price should leave a break even on the shortest range.
   const segments = timeline(times, steps, price ? 90_000 : undefined)
-  const bars = other ? [] : timelineBars(values, segments, 34)
+  const primary = values.filter((value) => value !== undefined)
+  const bars = other ? [] : timelineBars(primary, segments, 34)
   // Both comparison lines share the same scale. Single series use rounded bars.
   const available = other?.filter((value) => value !== undefined)
-  const hasGaps = segments.length > 1 || available?.length !== other?.length
-  const y = scale(available ? [...values, ...available] : values, 5, other ? 77 : 62)
+  const hasGaps =
+    segments.length > 1 || primary.length !== values.length || available?.length !== other?.length
+  const y = scale(available ? [...primary, ...available] : primary, 5, other ? 77 : 62)
   function line(data: (number | undefined)[], series: string) {
     const lines = lineSegments(segments, data)
     const finalLine = lines.at(-1)
@@ -220,7 +222,12 @@ function Plot({
       dateStyle: 'medium',
       timeStyle: 'medium',
     })
-  const reading = [names[0] + (candle ? ' close ' : ' ') + display(values[index])]
+  const practice = values[index]
+  const reading = [
+    names[0] +
+      (candle ? ' close ' : ' ') +
+      (practice === undefined ? 'unavailable' : display(practice)),
+  ]
   const benchmark = other?.[index]
   if (other)
     reading.push(names[1] + ' ' + (benchmark === undefined ? 'unavailable' : display(benchmark)))
@@ -269,7 +276,7 @@ function Plot({
                 stroke="currentColor"
                 strokeDasharray="3 2"
               />
-              <circle cx={4 + 338 * point.x} cy={y(values[index])} r="3.5" />
+              {practice !== undefined && <circle cx={4 + 338 * point.x} cy={y(practice)} r="3.5" />}
               {benchmark !== undefined && (
                 <g className="watchLine">
                   <circle cx={4 + 338 * point.x} cy={y(benchmark)} r="3.5" />

@@ -81,3 +81,7 @@ Implemented 2026-12-15. Starting from snapshots alone misses tokens that never r
 ### ADR-015 · Estimate XO Cash only in historical charts
 
 Implemented 2026-12-15. Missing XO prices blocked entire practice valuations. The owner chose a $1 fallback for that mint alone when an existing snapshot lacks a price. Chart inspection uses the same presentation for all points, so deviations from $1 can be hidden. Estimates cannot set a portfolio comparison baseline, determine a drawdown or change P&L.
+
+### ADR-016 · Reconcile wallet gaps locally for Review
+
+Implemented 2026-12-15. Extending ADR-011, the browser can price wallet holdings between two complete reads after mirroring. It checks [Helius balance changes](../lib/helius.ts) even when the endpoints match, because intervening transfers can cancel out. The shared book retains verified changes for reuse across copies. Only Review computes the estimated values. Restricting price queries to practice history and a fixed core set keeps wallet activity out of Cloudflare and can leave newly acquired assets unpriced.

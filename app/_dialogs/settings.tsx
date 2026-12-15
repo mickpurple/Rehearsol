@@ -35,9 +35,10 @@ export function Settings({ nav, portfolio }: ScreenProps) {
       </button>
       <p className="note">
         This browser saves your practice activity and watch address. The app server and Solana RPC
-        receive the public address to read balances. Hiding amounts masks overview balances only.
-        Background pricing shares practice token mints with the tracker. It receives no amounts,
-        notes or wallet addresses.
+        receive the public address to read balances. Review can also send it to Helius to estimate
+        missing wallet history. Hiding amounts masks overview balances only. Background pricing
+        shares practice token mints with the tracker. It receives no amounts, notes or wallet
+        addresses.
       </p>
       <p className="note">
         Opening an insight can send its topic, trade side, intent category and relative outcome to

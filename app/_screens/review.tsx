@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { Privacy, Screen, WalletWarning, type ScreenProps } from '../_components/screen'
+import { useWalletHistory } from '../_hooks/use-history'
 import { Decisions, TradeHistory } from './decisions'
 import { ReviewHeadline, ReviewSummary, reviewResult } from './review-result'
 
@@ -11,6 +12,12 @@ export function Review({ nav, portfolio }: ScreenProps) {
   const peer =
     typeof benchmark === 'object' ? peers.find((p) => p.id === benchmark.peerId) : undefined
   const wallet = linked && !peer && benchmark !== 'held'
+  useWalletHistory(
+    portfolio.book,
+    portfolio.walletSlots,
+    wallet && !history && !nav.hidden,
+    portfolio.save,
+  )
   const empty = !peer && !touched
   const result =
     !history && !empty && !nav.hidden ? reviewResult(portfolio, wallet, peer) : undefined
