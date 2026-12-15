@@ -82,25 +82,27 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
     </>
   )
 
+  // Only practice holdings can fund a sale, even when opened from the wallet.
+  const actions =
+    token.mint !== USD ? (
+      <div className="actions">
+        <button className="primary" onClick={() => nav.open({ kind: 'buy', token })}>
+          Practice buy
+        </button>
+        <button
+          className="secondary"
+          disabled={!amount}
+          onClick={() => nav.open({ kind: 'sell', token })}
+        >
+          Practice sell
+        </button>
+      </div>
+    ) : (
+      <p className="note">USDC funds practice purchases</p>
+    )
+
   return (
-    <Screen nav={nav} portfolio={portfolio} hero={hero}>
-      {/* Only practice holdings can fund a sale, even when opened from the wallet. */}
-      {token.mint !== USD ? (
-        <div className="actions">
-          <button className="primary" onClick={() => nav.open({ kind: 'buy', token })}>
-            Practice buy
-          </button>
-          <button
-            className="secondary"
-            disabled={!amount}
-            onClick={() => nav.open({ kind: 'sell', token })}
-          >
-            Practice sell
-          </button>
-        </div>
-      ) : (
-        <p className="note">USDC funds practice purchases</p>
-      )}
+    <Screen nav={nav} portfolio={portfolio} hero={hero} actions={actions}>
       {(multiple || session.wallet) && (
         <div className="group tokenBalances">
           <div className="summary">
@@ -155,7 +157,8 @@ export function TokenDetail({ token, nav, portfolio }: ScreenProps & { token: To
           24h volume<b>{price?.volume != null ? money(price.volume) : '—'}</b>
         </div>
         <div className="summary">
-          Liquidity<b>{price?.liquidity != null ? money(price.liquidity) : '—'}</b>
+          Liquidity
+          <b>{price?.liquidity != null ? money(price.liquidity) : '—'}</b>
         </div>
         <div className="summary">
           Solana mint

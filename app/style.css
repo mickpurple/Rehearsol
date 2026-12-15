@@ -152,8 +152,19 @@ header {
   justify-content: space-between;
   gap: 16px;
 }
-.hero header {
-  margin-bottom: 23px;
+.appHeader {
+  margin: 0 3px 23px;
+}
+.headerTools {
+  display: flex;
+  gap: inherit;
+}
+.backLink,
+.filters {
+  display: contents;
+}
+.overview > .body:not(:empty) {
+  margin-bottom: 12px;
 }
 header strong {
   overflow-wrap: anywhere;
@@ -199,9 +210,6 @@ header strong {
   width: 22px;
   height: 22px;
   stroke-width: 1.85;
-}
-.history {
-  margin-left: auto;
 }
 .mode {
   position: relative;
@@ -257,7 +265,7 @@ footer {
 .heading {
   margin: 8px 2px 0;
 }
-.actions + .heading {
+:where(.overview:has(.actions:last-child)) + .body > .heading:first-child {
   margin-top: 16px;
 }
 .link {
@@ -490,6 +498,9 @@ nav [aria-current] .rings {
     font-size: 14px;
     gap: 5px;
     padding-inline: 4px;
+  }
+  .appHeader {
+    margin-inline: 0;
   }
   header {
     gap: 9px;

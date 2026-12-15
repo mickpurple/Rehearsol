@@ -7,6 +7,7 @@ import './_components/mentor.css'
 import './_screens/screens.css'
 import './_dialogs/sheets.css'
 import './_screens/welcome.css'
+import './responsive.css'
 
 const title = 'Rehearsol · What if you traded differently?'
 const description =

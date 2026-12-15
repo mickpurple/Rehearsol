@@ -34,56 +34,68 @@ export function Home({ nav, portfolio }: ScreenProps) {
     </>
   )
 
+  const noWallet = nav.real && !wallet
+  const actions = !noWallet && (
+    <>
+      {nav.real && wallet ? (
+        <>
+          <button
+            className="primary wide"
+            disabled={!canMirror}
+            onClick={() => nav.open({ kind: 'mirror' })}
+          >
+            <Copy /> Copy to practice
+          </button>
+          <p className="note watchNote">
+            {wallet.omitted ? wallet.omitted + ' unsupported or unpriced assets omitted. ' : ''}
+            Your wallet stays read-only.
+          </p>
+        </>
+      ) : (
+        <div className="actions">
+          <button className="primary" onClick={nav.pick}>
+            <ArrowRightLeft /> Practice trade
+          </button>
+          <button className="secondary" onClick={() => nav.go('Review')}>
+            <Rings /> Review
+          </button>
+        </div>
+      )}
+      {!nav.real && portfolio.book.firstTradePrompt && (
+        <div className="firstTrade">
+          <div>
+            Ready for your first practice trade?
+            <br />
+            <button className="link" onClick={() => nav.go('Explore')}>
+              Explore tokens <ArrowRight />
+            </button>
+          </div>
+          <button
+            aria-label="Dismiss first trade prompt"
+            className="round"
+            onClick={() =>
+              void portfolio.save((book) => ({ ...book, firstTradePrompt: false }), 'edit')
+            }
+          >
+            <X />
+          </button>
+        </div>
+      )}
+    </>
+  )
+
   return (
-    <Screen nav={nav} portfolio={portfolio} hero={hero}>
-      {nav.real && !wallet ? (
+    <Screen
+      nav={nav}
+      portfolio={portfolio}
+      hero={hero}
+      actions={actions}
+      layout={noWallet ? 'compact' : 'split'}
+    >
+      {noWallet ? (
         <NoWallet onAdd={() => nav.open({ kind: 'wallet' })} />
       ) : (
         <>
-          {nav.real && wallet ? (
-            <>
-              <button
-                className="primary wide"
-                disabled={!canMirror}
-                onClick={() => nav.open({ kind: 'mirror' })}
-              >
-                <Copy /> Copy to practice
-              </button>
-              <p className="note watchNote">
-                {wallet.omitted ? wallet.omitted + ' unsupported or unpriced assets omitted. ' : ''}
-                Your wallet stays read-only.
-              </p>
-            </>
-          ) : (
-            <div className="actions">
-              <button className="primary" onClick={nav.pick}>
-                <ArrowRightLeft /> Practice trade
-              </button>
-              <button className="secondary" onClick={() => nav.go('Review')}>
-                <Rings /> Review
-              </button>
-            </div>
-          )}
-          {!nav.real && portfolio.book.firstTradePrompt && (
-            <div className="firstTrade">
-              <div>
-                Ready for your first practice trade?
-                <br />
-                <button className="link" onClick={() => nav.go('Explore')}>
-                  Explore tokens <ArrowRight />
-                </button>
-              </div>
-              <button
-                aria-label="Dismiss first trade prompt"
-                className="round"
-                onClick={() =>
-                  void portfolio.save((book) => ({ ...book, firstTradePrompt: false }), 'edit')
-                }
-              >
-                <X />
-              </button>
-            </div>
-          )}
           <div className="heading">
             <h2>Holdings</h2>
             {!nav.real && portfolio.touched && (

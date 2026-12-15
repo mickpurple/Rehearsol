@@ -8,7 +8,7 @@ export function Explore({ nav, portfolio }: ScreenProps) {
     </div>
   )
   return (
-    <Screen nav={nav} portfolio={portfolio} hero={hero}>
+    <Screen nav={nav} portfolio={portfolio} hero={hero} layout="list">
       <Discovery
         refreshing={portfolio.refreshing}
         discovery={nav.discovery}

@@ -66,6 +66,7 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     [true, false, 430],
     [false, true, 320],
     [false, false, 390],
+    [true, true, 1280],
   ]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true })
     const errors = []
@@ -112,6 +113,11 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     // The same price history spans the entire chart, even across a benchmark gap.
     const chart = page.locator('svg.chart')
     const slider = page.getByRole('slider')
+    if (width === 1280) {
+      const plot = await chart.boundingBox()
+      const decisions = await page.getByRole('heading', { name: 'Your decisions' }).boundingBox()
+      assert(plot.x + plot.width < decisions.x)
+    }
     const comparison = linked ? 'My wallet' : 'If held'
     for (const range of ['24H', '7D', '30D', 'All']) {
       await button(range).tap()

@@ -62,8 +62,9 @@ export function Review({ nav, portfolio }: ScreenProps) {
       {result && <ReviewHeadline result={result} now={portfolio.now} />}
     </>
   )
+  const layout = history ? 'list' : empty ? 'compact' : 'split'
   return (
-    <Screen nav={nav} portfolio={portfolio} hero={hero}>
+    <Screen nav={nav} portfolio={portfolio} hero={hero} layout={layout}>
       {history ? (
         <TradeHistory nav={nav} portfolio={portfolio} />
       ) : (

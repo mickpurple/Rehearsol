@@ -53,6 +53,16 @@ async function fixture(t, width = 390) {
     calls.push([path, req.method()])
     if (path === '/api/market')
       return route.fulfill({ json: { [SOL]: { usd: 100, time }, [USD]: { usd: 1, time } } })
+    if (path === '/api/chart' && new URL(req.url()).searchParams.has('range'))
+      return route.fulfill({
+        json: {
+          points: [
+            [time - 300000, 99],
+            [time, 100],
+          ],
+          step: 300000,
+        },
+      })
     if (path === '/api/wallet') {
       reads++
       if (reads === 1) return route.fulfill({ status: 503, json: { error: 'Wallet unavailable' } })
@@ -135,6 +145,56 @@ test('Welcome, virtual funding, first fill and Review', async (t) => {
   assert.equal(book.portfolios.length, 1)
   assert.equal(book.portfolios[0].holdings[USD], 250.5)
   assert.equal(book.portfolios[0].trades.length, 1)
+})
+
+test('Responsive navigation, onboarding and practice screens survive resizing', async (t) => {
+  const { p } = await fixture(t, 1440)
+  await p.goto(url)
+  await welcome(p).waitFor()
+  await p.evaluate(() => document.fonts.ready)
+  const box = (selector) => p.locator(selector).boundingBox()
+  const beside = async (left, right) => {
+    const a = await box(left)
+    const b = await box(right)
+    assert(a.x + a.width < b.x, left + ' should sit beside ' + right)
+  }
+  await beside('.welcomeMessage', '.exampleWeek')
+  await shot(p, 'desktop-welcome')
+  await welcome(p).click()
+  const dialog = await box('dialog[open]')
+  assert(dialog.width <= 480 && Math.abs(dialog.x * 2 + dialog.width - 1440) < 2)
+  await click(p, 'Start practicing')
+  await p.getByText('1,000 USDC', { exact: true }).waitFor()
+  for (const width of [1440, 390, 768, 960]) {
+    await p.setViewportSize({ width, height: 740 })
+    const nav = await box('nav')
+    if (width === 390) assert.equal(nav.y + nav.height, 740)
+    else assert(nav.y < 40)
+    if (width >= 960) await beside('.amount', '.heading:first-child')
+    else assert((await box('.amount')).y < (await box('.heading:first-child')).y)
+    await shot(p, 'responsive-home-' + width)
+    if (width === 768) {
+      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      assert((await p.evaluate(() => window.scrollY)) > 0)
+      assert.equal((await box('nav')).y, nav.y)
+      await p.evaluate(() => window.scrollTo(0, 0))
+    }
+  }
+  await click(p, 'Explore')
+  await beside('.search', '.segmented')
+  await shot(p, 'desktop-explore')
+  await p
+    .getByRole('button', { name: /Solana SOL/ })
+    .first()
+    .click()
+  await p.getByRole('slider').waitFor()
+  await beside('.chart', '.screen > section')
+  await shot(p, 'desktop-token')
+  await click(p, 'Practice buy')
+  await p.getByLabel('Amount', { exact: true }).fill('125')
+  await p.setViewportSize({ width: 390, height: 740 })
+  assert.equal(await p.getByLabel('Amount', { exact: true }).inputValue(), '125')
+  await shot(p, 'mobile-buy')
 })
 
 test('Wallet retry, empty state, refresh, Phantom, and subsequent copy', async (t) => {

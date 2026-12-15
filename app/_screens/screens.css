@@ -188,7 +188,7 @@
 .dual :is(.reviewChart, .peerChart):has(.chartReading) :is(.balance, .intro) {
   visibility: hidden;
 }
-.dual .hero header {
+.dual .appHeader {
   margin-bottom: 17px;
 }
 .dual .hero:has(.titleRow) {
@@ -196,6 +196,9 @@
 }
 .dual .body {
   gap: 10px;
+}
+.dual .overview > .body:not(:empty) {
+  margin-bottom: 10px;
 }
 .dual .chartRanges {
   margin-top: 4px;

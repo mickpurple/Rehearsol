@@ -19,74 +19,88 @@ import type { Portfolio } from '../_hooks/use-portfolio'
 
 export type ScreenProps = { nav: Navigation; portfolio: Portfolio }
 
+export function AppHeader({ nav }: { nav: Navigation }) {
+  return (
+    <header className="appHeader">
+      {nav.detail ? (
+        <div className="backLink">
+          <button className="round" aria-label="Back" onClick={nav.back}>
+            <ArrowLeft />
+          </button>
+          <strong>{nav.detail.symbol}</strong>
+        </div>
+      ) : (
+        <Brand />
+      )}
+      <NavigationBar nav={nav} />
+      <div className="headerTools">
+        {!nav.detail && (
+          <button className="round" aria-label="Practice history" onClick={nav.showHistory}>
+            <History />
+          </button>
+        )}
+        <button
+          className="round"
+          aria-label="Settings"
+          onClick={() => nav.open({ kind: 'settings' })}
+        >
+          <Settings />
+        </button>
+      </div>
+    </header>
+  )
+}
+
 // Each screen provides its own hero and body. The surrounding controls stay consistent.
 export function Screen({
   nav,
   portfolio,
   hero,
+  actions,
+  layout = 'split',
   children,
-}: ScreenProps & { hero: ReactNode; children: ReactNode }) {
+}: ScreenProps & {
+  hero: ReactNode
+  actions?: ReactNode
+  layout?: 'split' | 'list' | 'compact'
+  children: ReactNode
+}) {
   const { prices, live, offline, refreshing, storageError } = portfolio
   const sol = prices[SOL]
   return (
     <>
-      <div className="hero">
-        <header>
-          {nav.detail ? (
-            <>
-              <button className="round" aria-label="Back" onClick={nav.back}>
-                <ArrowLeft />
+      <div className="screen" data-layout={layout}>
+        <div className="overview">
+          <div className="hero">{hero}</div>
+          <div className="body">
+            {storageError && (
+              <p role="alert" className="warn">
+                {storageError}
+              </p>
+            )}
+            {!nav.modal && portfolio.saveError && (
+              <p role="alert" className="warn">
+                {portfolio.saveError}
+              </p>
+            )}
+            {!live && refreshing && (
+              <p role="status" className="note">
+                Updating prices…
+              </p>
+            )}
+            {!refreshing && (offline || !live) && (
+              <button className="warn" onClick={nav.refresh}>
+                Prices unavailable or stale. Tap to retry.
               </button>
-              <strong>{nav.detail.symbol}</strong>
-            </>
-          ) : (
-            <Brand />
-          )}
-          {!nav.detail && (
-            <button
-              className="round history"
-              aria-label="Practice history"
-              onClick={nav.showHistory}
-            >
-              <History />
-            </button>
-          )}
-          <button
-            className="round"
-            aria-label="Settings"
-            onClick={() => nav.open({ kind: 'settings' })}
-          >
-            <Settings />
-          </button>
-        </header>
-        {hero}
+            )}
+            {(nav.real || (nav.detail && portfolio.wallet)) && (
+              <WalletWarning portfolio={portfolio} nav={nav} />
+            )}
+            {actions}
+          </div>
+        </div>
+        <section className="body">{children}</section>
       </div>
-      <section className="body">
-        {storageError && (
-          <p role="alert" className="warn">
-            {storageError}
-          </p>
-        )}
-        {!nav.modal && portfolio.saveError && (
-          <p role="alert" className="warn">
-            {portfolio.saveError}
-          </p>
-        )}
-        {!live && refreshing && (
-          <p role="status" className="note">
-            Updating prices…
-          </p>
-        )}
-        {!refreshing && (offline || !live) && (
-          <button className="warn" onClick={nav.refresh}>
-            Prices unavailable or stale. Tap to retry.
-          </button>
-        )}
-        {(nav.real || (nav.detail && portfolio.wallet)) && (
-          <WalletWarning portfolio={portfolio} nav={nav} />
-        )}
-        {children}
-      </section>
       <footer>
         <Credit />
         <button
@@ -168,7 +182,7 @@ const icons = {
   Review: Rings,
 }
 
-export function NavigationBar({ nav }: { nav: Navigation }) {
+function NavigationBar({ nav }: { nav: Navigation }) {
   return (
     <nav aria-label="Main">
       {tabs.map((name) => {

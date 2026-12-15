@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { USD } from '@/lib/tokens'
-import { NavigationBar, type ScreenProps } from './_components/screen'
+import { AppHeader, type ScreenProps } from './_components/screen'
 import { Dialogs } from './_dialogs/dialogs'
 import { useNavigation } from './_hooks/use-navigation'
 import { usePortfolio } from './_hooks/use-portfolio'
@@ -51,8 +51,8 @@ export default function Page() {
         nav.tab === 'Review' && !nav.detail ? 'dual' : nav.real && !nav.detail ? 'real' : ''
       }
     >
+      <AppHeader nav={nav} />
       <ActiveScreen nav={nav} portfolio={portfolio} />
-      <NavigationBar nav={nav} />
       {nav.modal && <Dialogs nav={nav} portfolio={portfolio} modal={nav.modal} />}
       {notice && (
         <div role="status" className="toast">

@@ -135,33 +135,35 @@ export function Discovery({
 
   return (
     <>
-      <label className="search">
-        <Search />
-        <input
-          placeholder={
-            category === 'watchlist' ? 'Search watchlist' : 'Search name, symbol or mint'
-          }
-          aria-label="Search tokens"
-          maxLength={64}
-          value={query}
-          onChange={(event) =>
-            search(event.target.value, category === 'watchlist' ? 'watchlist' : 'popular')
-          }
-        />
-      </label>
-      <div className="chips segmented">
-        <button aria-pressed={category === 'popular'} onClick={() => search('')}>
-          Popular
-        </button>
-        <button aria-pressed={category === 'trending'} onClick={() => search('', 'trending')}>
-          Trending
-        </button>
-        <button aria-pressed={category === 'new'} onClick={() => search('', 'new')}>
-          New
-        </button>
-        <button aria-pressed={category === 'watchlist'} onClick={() => search('', 'watchlist')}>
-          Watchlist
-        </button>
+      <div className="filters">
+        <label className="search">
+          <Search />
+          <input
+            placeholder={
+              category === 'watchlist' ? 'Search watchlist' : 'Search name, symbol or mint'
+            }
+            aria-label="Search tokens"
+            maxLength={64}
+            value={query}
+            onChange={(event) =>
+              search(event.target.value, category === 'watchlist' ? 'watchlist' : 'popular')
+            }
+          />
+        </label>
+        <div className="chips segmented">
+          <button aria-pressed={category === 'popular'} onClick={() => search('')}>
+            Popular
+          </button>
+          <button aria-pressed={category === 'trending'} onClick={() => search('', 'trending')}>
+            Trending
+          </button>
+          <button aria-pressed={category === 'new'} onClick={() => search('', 'new')}>
+            New
+          </button>
+          <button aria-pressed={category === 'watchlist'} onClick={() => search('', 'watchlist')}>
+            Watchlist
+          </button>
+        </div>
       </div>
       {category === 'watchlist' && !term && !byMint.size ? (
         <div className="empty">
