@@ -5,7 +5,6 @@ import {
   rangeIndices,
   inspectPoint,
   timeline,
-  timelineBars,
   rangeEnd,
   periodStart,
   ranges,
@@ -62,7 +61,6 @@ test('fixed axes reserve empty time before the first reading, including a single
   assert.equal(segments[0][0].x, 58 / 60)
   assert.equal(segments[0][1].x, 1)
   assert.equal(inspectPoint(segments, 0.5), undefined)
-  assert.equal(timelineBars([10, 11], segments, 34).filter((v) => v !== null).length, 2)
   assert.equal(timeline([end], undefined, undefined, { start, end })[0][0].x, 1)
   assert.equal(rangeEnd([{ time: end }], end + 60000), end)
   assert.equal(rangeEnd([{ time: end }], end + 600000), end + 600000)

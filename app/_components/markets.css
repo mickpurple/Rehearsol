@@ -189,7 +189,7 @@
 }
 
 .sparkline path,
-.chart path {
+.trend {
   stroke: currentColor;
   fill: none;
   stroke-linecap: round;
@@ -215,26 +215,13 @@ figure,
 .nochart {
   margin-top: 17px;
 }
+.practiceLine .trend {
+  stroke-width: 4;
+}
 .chart {
+  color: var(--practice-line);
   width: 100%;
   height: 84px;
-}
-.chart rect {
-  fill: #dddae4;
-}
-.chart rect:nth-last-child(-n + 4) {
-  fill: var(--marker);
-  opacity: 0.48;
-}
-.chart rect:nth-last-child(3) {
-  opacity: 0.64;
-}
-.chart rect:nth-last-child(2) {
-  opacity: 0.81;
-}
-.chart rect:last-child {
-  opacity: 1;
-  fill: var(--ink);
 }
 figcaption {
   color: var(--muted);

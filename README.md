@@ -86,7 +86,7 @@ Market prices refresh about every 65 seconds and wallet reads every two minutes.
 
 Home and Review open on **1H**. The **1H**, **24H**, **7D** and **30D** tabs show the full time window, leaving space before the first reading. **All** fits the available history. Period changes start at the first recorded reading in the window. Review needs readings for both sides at the same time. Tap, drag or focus the chart and use arrow keys to inspect times and values.
 
-Home bars and Review lines start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Current wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
+Home and Review charts start from observations saved in this browser. The optional [Cloudflare tracker](tracker/README.md) collects shared token prices every four minutes. On reopening, the browser uses local fills to value practice holdings during gaps. Missing prices or incomplete trade history can still leave breaks. Current wallet balances require live wallet reads. Review draws a solid line for practice and a dashed line for the selected benchmark.
 
 ## How Solana is used
 

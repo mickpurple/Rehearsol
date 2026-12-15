@@ -78,27 +78,6 @@ export function curvePath(points: [number, number][]) {
   return path
 }
 
-// Fill the existing bar slots only between observations in the same segment.
-export function timelineBars(values: number[], segments: Position[][], count: number) {
-  const bars = Array<number | null>(count).fill(null)
-  for (const segment of segments) {
-    let previous = segment[0]
-    for (const point of segment) {
-      const left = previous.x * (count - 1)
-      const right = point.x * (count - 1)
-      for (let slot = Math.ceil(left); slot < right; slot++) {
-        const fraction = (slot - left) / (right - left)
-        bars[slot] = values[previous.index] * (1 - fraction) + values[point.index] * fraction
-      }
-      // Keep isolated observations visible even when they fall between slots.
-      if (point === segment[0] || point === segment.at(-1))
-        bars[Math.round(right)] = values[point.index]
-      previous = point
-    }
-  }
-  return bars
-}
-
 const day = 86_400_000
 export const ranges = { '1H': day / 24, '24H': day, '7D': 7 * day, '30D': 30 * day, All: Infinity }
 export type Range = keyof typeof ranges

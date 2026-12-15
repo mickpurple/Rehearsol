@@ -7,6 +7,7 @@
   --paper: #f8f8fa;
   --line: #eeedf2;
   --white: rgb(255 255 255 / 92%);
+  --practice-line: rgb(151 103 226 / 70%);
   --lilac: #ebe5ff;
   --mint: #defaef;
   --accent: var(--lilac);
@@ -124,6 +125,7 @@ main.real {
   --accent: var(--mint);
   --accent-ink: #176650;
   --marker: #5bcdab;
+  --practice-line: rgb(39 172 133 / 75%);
   --wash: #def8f1;
 }
 main {

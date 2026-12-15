@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useId, useEffect, useRef, useState } from 'react'
 import { date, time, money, percent, sinceLabel } from '@/lib/format'
 import { chartSamples } from '@/lib/portfolio'
 import {
   curvePath,
   timeline,
-  timelineBars,
   lineSegments,
   ranges,
   rangeIndices,
@@ -215,35 +214,53 @@ function Plot({
   // A missing five-minute price should leave a break even on the shortest range.
   const segments = timeline(times, steps, price ? 90_000 : undefined, window)
   const primary = values.filter((value) => value !== undefined)
-  const bars = other ? [] : timelineBars(primary, segments, 34)
-  // Both comparison lines share the same scale. Single series use rounded bars.
+  const gradient = useId()
+  // Both comparison lines share the same scale.
   const available = other?.filter((value) => value !== undefined)
   const hasGaps =
     segments.length > 1 || primary.length !== values.length || available?.length !== other?.length
   const y = scale(available ? [...primary, ...available] : primary, 5, other ? 77 : 62)
-  function line(data: (number | undefined)[], series: string) {
+  function line(data: (number | undefined)[], series: 'practiceLine' | 'watchLine') {
     const lines = lineSegments(segments, data)
-    const finalLine = lines.at(-1)
-    const endPoint = finalLine?.at(-1)
-    return (
-      <g className={series}>
-        {lines.map((segment) => {
-          const first = segment[0]
-          if (segment.length === 1)
-            return <circle key={first.index} cx={4 + first.x * 338} cy={y(first.value)} r="3.5" />
-          return (
-            <path
-              key={first.index}
-              d={curvePath(segment.map(({ value, x }) => [4 + x * 338, y(value)]))}
-            />
-          )
-        })}
-        {endPoint && finalLine?.length !== 1 && (
-          <circle cx={4 + endPoint.x * 338} cy={y(endPoint.value)} r="3.5" />
-        )}
-      </g>
-    )
+    const markers = lines.filter((segment, i) => segment.length === 1 || i === lines.length - 1)
+    return {
+      paths: (
+        <g className={series}>
+          {lines.map((segment) => {
+            if (segment.length === 1) return null
+            const first = segment[0]
+            const points: [number, number][] = segment.map(({ value, x }) => [
+              4 + x * 338,
+              y(value),
+            ])
+            const d = curvePath(points)
+            return (
+              <Fragment key={first.index}>
+                {series === 'practiceLine' && (
+                  <path
+                    className="chartArea"
+                    d={d + ` V84 H${points[0][0]} Z`}
+                    fill={`url(#${gradient})`}
+                  />
+                )}
+                <path className="trend" d={d} />
+              </Fragment>
+            )
+          })}
+        </g>
+      ),
+      dots: (
+        <g className={series}>
+          {markers.map((segment) => {
+            const end = segment.at(-1)!
+            return <circle key={end.index} cx={4 + end.x * 338} cy={y(end.value)} r="3.5" />
+          })}
+        </g>
+      ),
+    }
   }
+  const mainLine = line(values, 'practiceLine')
+  const comparison = other && line(other, 'watchLine')
   const last = values.length - 1
   // An archive response or a rolling range can shift every index.
   const selected = cursor != null ? times.indexOf(cursor) : -1
@@ -295,25 +312,23 @@ function Plot({
           role="img"
           preserveAspectRatio="none"
         >
-          {other ? (
-            <>
-              {line(other, 'watchLine')}
-              {line(values, 'practiceLine')}
-            </>
-          ) : (
-            bars.map((value, i) =>
-              value === null ? null : (
-                <rect
-                  key={i}
-                  x={i * 10.25}
-                  y={y(value)}
-                  width={i === 33 ? 7.5 : 6.5}
-                  height={84 - y(value)}
-                  rx="3.25"
-                />
-              ),
-            )
-          )}
+          <defs>
+            <linearGradient
+              id={gradient}
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              x2="0"
+              y1="0"
+              y2="84"
+            >
+              <stop stopColor="currentColor" stopOpacity="0.3" />
+              <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {mainLine.paths}
+          {comparison?.paths}
+          {mainLine.dots}
+          {comparison?.dots}
           {point && (
             <g>
               <line

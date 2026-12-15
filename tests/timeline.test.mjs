@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lineSegments, timeline, timelineBars } from '../lib/timeline.ts'
+import { lineSegments, timeline } from '../lib/timeline.ts'
 
 const minute = 60_000
 
@@ -30,16 +30,15 @@ test('a real time gap still breaks both lines', () => {
   assert.equal(lineSegments(clock, [1, undefined, 3, 4]).length, 2)
 })
 
-test('irregular observations use elapsed time for both lines and bars', () => {
+test('irregular observations use elapsed time', () => {
   const segments = timeline([0, minute, 4 * minute])
   assert.deepEqual(
     segments[0].map((point) => point.x),
     [0, 0.25, 1],
   )
-  assert.deepEqual(timelineBars([100, 130, 100], segments, 5), [100, 130, 120, 110, 100])
 })
 
-test('a long pause breaks both lines and leaves empty bar slots', () => {
+test('a long pause breaks both lines', () => {
   const segments = timeline([0, minute, 9 * minute, 10 * minute])
   assert.deepEqual(
     segments.map((line) => line.map((p) => p.index)),
@@ -48,39 +47,28 @@ test('a long pause breaks both lines and leaves empty bar slots', () => {
       [2, 3],
     ],
   )
-  assert.deepEqual(timelineBars([1, 2, 7, 8], segments, 11), [
-    1,
-    2,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    7,
-    8,
-  ])
 })
 
 test('keep isolated samples without drawing a trend through missing history', () => {
   const segments = timeline([0, 10 * minute, 20 * minute])
   assert.equal(segments.length, 3)
-  assert.deepEqual(timelineBars([10, 0, 20], segments, 5), [10, null, 0, null, 20])
+  assert.deepEqual(
+    lineSegments(segments, [10, 0, 20]).map((line) => line[0].value),
+    [10, 0, 20],
+  )
 })
 
 test('a zero duration or reversed clock keeps points within chart bounds', () => {
   const same = timeline([10, 10])
-  assert.deepEqual(timelineBars([10, 12], same, 3), [10, 11, 12])
+  assert.deepEqual(
+    same[0].map((p) => p.x),
+    [0, 1],
+  )
   const reversed = timeline([0, 20, 10, 11])
   const xs = reversed.flat().map((point) => point.x)
   assert.deepEqual(xs, [0, 20 / 21, 20 / 21, 1])
-  assert.equal(timelineBars([1, 2, 3, 4], reversed, 34).length, 34)
 })
 
-test('a five-minute interval stays connected and retains the full bar design', () => {
-  const bars = timelineBars([1, 2], timeline([0, 5 * minute]), 34)
-  assert.equal(bars.length, 34)
-  assert.ok(bars.every((value) => value >= 1 && value <= 2))
-  assert.equal(bars.at(-1), 2)
+test('a five-minute interval stays connected', () => {
+  assert.equal(lineSegments(timeline([0, 5 * minute]), [1, 2]).length, 1)
 })

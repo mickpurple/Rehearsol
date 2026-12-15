@@ -99,20 +99,23 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     if (linked && multiple && process.env.REVIEW_PREVIEW) {
       await page.getByText('3 SOL').waitFor()
       await page.evaluate(() => document.fonts.ready)
-      await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/home.png' })
+      await page.screenshot({ path: process.env.REVIEW_PREVIEW + '/home-' + width + '.png' })
     }
     await button('1H').waitFor()
     assert.equal(await button('1H').getAttribute('aria-pressed'), 'true')
-    const bars = page.locator('svg.chart rect')
-    assert.ok((await bars.count()) >= 32)
-    const balance = await page.locator('.amount').innerText()
     await page.getByText(/\+\$50\.15 1H/).waitFor()
+    const trend = page.locator('svg.chart .trend')
+    const firstX = async () => parseFloat((await trend.getAttribute('d')).slice(1))
+    assert.ok((await firstX()) < 12)
+    assert.equal(await trend.evaluate((el) => getComputedStyle(el).strokeWidth), '4px')
+    assert.match(await page.locator('svg.chart .chartArea').getAttribute('fill'), /^url\(#/)
+    const balance = await page.locator('.amount').innerText()
     await button('24H').tap()
-    assert.ok((await bars.count()) <= 3)
+    assert.ok((await firstX()) > 325)
     assert.equal(await page.locator('.amount').innerText(), balance)
     await page.getByText(/\+\$57\.10 since/).waitFor()
     await button('All').tap()
-    assert.equal(await bars.count(), 34)
+    assert.equal(await firstX(), 4)
     const go = () => page.getByRole('navigation').getByRole('button', { name: 'Review' }).tap()
     await go()
     await page.locator('.reviewTotals').waitFor()
@@ -125,6 +128,12 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     await page.evaluate(() => document.fonts.ready)
     // The same price history spans the entire chart, even across a benchmark gap.
     const chart = page.locator('svg.chart')
+    assert.deepEqual(
+      await chart
+        .locator('path, circle')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('class') ?? node.tagName)),
+      ['chartArea', 'trend', 'trend', 'trend', 'circle', 'circle'],
+    )
     const slider = page.getByRole('slider')
     if (width === 1280) {
       const plot = await chart.boundingBox()
@@ -134,10 +143,10 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     const comparison = linked ? 'My wallet' : 'If held'
     for (const range of ['1H', '24H', '7D', '30D', 'All']) {
       await button(range).tap()
-      assert.equal(await chart.locator('.practiceLine path').count(), 1)
-      assert.equal(await chart.locator('.watchLine path').count(), 2)
+      assert.equal(await chart.locator('.practiceLine .trend').count(), 1)
+      assert.equal(await chart.locator('.watchLine .trend').count(), 2)
       assert.doesNotMatch(await chart.innerHTML(), /NaN|undefined/)
-      const path = await chart.locator('.practiceLine path').getAttribute('d')
+      const path = await chart.locator('.practiceLine .trend').getAttribute('d')
       assert.match(path, /^M.* C/)
       const x = parseFloat(path.slice(1))
       if (range === '1H' || range === 'All') assert(x < 12)
