@@ -54,6 +54,30 @@ export function lineSegments(segments: Position[][], values: (number | undefined
   return lines
 }
 
+// Draw one continuous segment at a time. Short Bézier handles soften corners.
+// Limiting each tangent to the gentler adjacent slope prevents invented peaks.
+export function curvePath(points: [number, number][]) {
+  if (!points.length) return ''
+  const slopes = points.slice(1).map(([x, y], i) => {
+    const [prevX, prevY] = points[i]
+    return x > prevX ? (y - prevY) / (x - prevX) : 0
+  })
+  function tangent(i: number) {
+    const left = slopes[i - 1] ?? slopes[i]
+    const right = slopes[i] ?? left
+    if (left * right <= 0) return 0
+    return Math.sign(left) * Math.min(Math.abs(left), Math.abs(right))
+  }
+  let path = 'M' + points[0]
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = points[i - 1]
+    const [x, y] = points[i]
+    const handle = (x - a) * 0.2
+    path += ` C${a + handle},${b + handle * tangent(i - 1)} ${x - handle},${y - handle * tangent(i)} ${x},${y}`
+  }
+  return path
+}
+
 // Fill the existing bar slots only between observations in the same segment.
 export function timelineBars(values: number[], segments: Position[][], count: number) {
   const bars = Array<number | null>(count).fill(null)

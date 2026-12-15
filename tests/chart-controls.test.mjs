@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  curvePath,
   rangeIndices,
   inspectPoint,
   timeline,
@@ -10,6 +11,27 @@ import {
   ranges,
 } from '../lib/timeline.ts'
 import { day } from '../lib/history-api.ts'
+
+test('comparison curves pass through readings without overshooting steep or flat intervals', () => {
+  const points = [
+    [0, 0],
+    [1, 10],
+    [20, 11],
+    [21, 2],
+    [21, 8],
+    [25, 8],
+  ]
+  const [start, ...curves] = curvePath(points).split(' C')
+  assert.equal(start, 'M0,0')
+  assert.equal(curves.length, points.length - 1)
+  curves.forEach((curve, i) => {
+    const [a, b, c, d, x, y] = curve.split(/[ ,]/).map(Number)
+    const [prevX, prevY] = points[i]
+    assert.deepEqual([x, y], points[i + 1])
+    assert(prevX <= a && a <= c && c <= x)
+    assert(prevY < y ? prevY <= b && b <= d && d <= y : prevY >= b && b >= d && d >= y)
+  })
+})
 
 test('ranges include the boundary and preserve the same indices for both sides', () => {
   const times = [0, 1, 24, 30, 31].map((n) => n * day)

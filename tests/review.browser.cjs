@@ -134,10 +134,12 @@ test('Review adapts to available benchmarks and keeps comparisons separate from 
     const comparison = linked ? 'My wallet' : 'If held'
     for (const range of ['1H', '24H', '7D', '30D', 'All']) {
       await button(range).tap()
-      assert.equal(await chart.locator('.practiceLine polyline').count(), 1)
-      assert.equal(await chart.locator('.watchLine polyline').count(), 2)
+      assert.equal(await chart.locator('.practiceLine path').count(), 1)
+      assert.equal(await chart.locator('.watchLine path').count(), 2)
       assert.doesNotMatch(await chart.innerHTML(), /NaN|undefined/)
-      const x = parseFloat(await chart.locator('.practiceLine polyline').getAttribute('points'))
+      const path = await chart.locator('.practiceLine path').getAttribute('d')
+      assert.match(path, /^M.* C/)
+      const x = parseFloat(path.slice(1))
       if (range === '1H' || range === 'All') assert(x < 12)
       else {
         const hours = { '24H': 24, '7D': 168, '30D': 720 }[range]

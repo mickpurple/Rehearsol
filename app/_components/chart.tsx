@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { date, time, money, percent, sinceLabel } from '@/lib/format'
 import { chartSamples } from '@/lib/portfolio'
 import {
+  curvePath,
   timeline,
   timelineBars,
   lineSegments,
@@ -231,9 +232,9 @@ function Plot({
           if (segment.length === 1)
             return <circle key={first.index} cx={4 + first.x * 338} cy={y(first.value)} r="3.5" />
           return (
-            <polyline
+            <path
               key={first.index}
-              points={segment.map(({ value, x }) => [4 + x * 338, y(value)]).join(' ')}
+              d={curvePath(segment.map(({ value, x }) => [4 + x * 338, y(value)]))}
             />
           )
         })}

@@ -189,7 +189,7 @@
 }
 
 .sparkline path,
-.chart polyline {
+.chart path {
   stroke: currentColor;
   fill: none;
   stroke-linecap: round;

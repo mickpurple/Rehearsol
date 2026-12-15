@@ -169,10 +169,10 @@ export function ReviewHeadline({
 }
 
 export function ReviewSummary({ result, nav }: Pick<ScreenProps, 'nav'> & { result: Result }) {
-  const { left, right, returns, note, insight } = result
+  const { left, right, note, insight } = result
   return (
     <>
-      <div className="group reviewTotals" data-peer={returns}>
+      <div className="group reviewTotals">
         {[left, right].map((side, i) => (
           <button
             key={i}
